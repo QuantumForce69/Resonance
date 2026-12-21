@@ -25,11 +25,14 @@ Read from the user's own headphones on 2026-12-21, without changing anything:
 | Ambient level | 1 to 20 |
 | Listed features we need | `20` battery, `23` power off, `6D` noise control |
 
-From other projects, **not yet tried on the user's pair**:
-- Setting noise control: `68 19 01 …`, the same fields as the read. The headphones announce changes with `69 19 …`.
-  Used on real XM6s with firmware 3.1.5 by Gronck2/xm-control, ismoilovdevml/hush and AiwanSpartan/headset-studio.
-- Power off: `24 03 01`. From mos9527/SonyHeadphonesClient, which lists it as working on the XM6.
-- One project saw noise control report "off" while the headphones lay on a desk, probably because of wear detection.
+Proven on the same headphones while building, with the user listening:
+- Setting noise control: `68 19 01 …`, the same fields as the read. The headphones announce changes with `69 19 …`,
+  including presses of the NC/AMB button.
+- **Ambient settings only change in ambient mode.** In any other mode the headphones acknowledge the command and announce
+  the old values.
+- Power off: `24 03 01`.
+
+One project saw noise control report "off" while the headphones lay on a desk, probably because of wear detection.
 
 The protocol was worked out from those projects' documentation (all MIT except headset-studio, GPL-3.0). Our code is
 written from scratch.
@@ -70,6 +73,9 @@ src-tauri/src/headset/
   setting never resets another. After a write, Resonance waits up to 1 s for the headphones' announcement and otherwise
   asks for the current state. The UI always shows what the headphones report. If they stay in another mode, a notice
   says: `The headphones didn't switch. Try again while you're wearing them`.
+- **Ambient settings in other modes.** Level, automatic level and focus on voice chosen outside ambient mode (by a
+  profile, for example) are held and sent together with the next switch to ambient mode from Resonance. A setting the
+  headphones don't keep shows `The headphones didn't keep that setting. Try again`.
 - **Battery.** Read on connect and every 2 minutes. This also notices a dead link.
 - **Sliders.** EQ faders and the ambient level share one rule: positions are gathered for 100 ms and the newest is sent.
 

@@ -72,7 +72,9 @@ impl Inner {
             [0x66, 0x19] => self.data(&self.noise_message(0x67)),
             [0x68, 0x19, 0x01, rest @ ..] => {
                 if !self.refuse_changes {
-                    self.noise.copy_from_slice(rest);
+                    // Like the real ones, ambient settings only change in ambient mode; otherwise the old ones are announced.
+                    let kept = if rest[..2] == [1, 1] { 6 } else { 2 };
+                    self.noise[..kept].copy_from_slice(&rest[..kept]);
                     self.data(&self.noise_message(0x69));
                 }
             }
