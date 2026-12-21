@@ -10,10 +10,12 @@ interface Props {
   disabled?: boolean;
   className?: string;
   valueText?: (value: number) => string;
+  /** Positions above the lowest one. Match it to the setting, or arrow keys can move less than one step of it. */
+  steps?: number;
 }
 
 /** Hardware-style fader (0..1). Holds its local value while dragging so backend echoes can't make it jump. */
-export function Slider({ value, onChange, label, orientation = "horizontal", disabled, className = "", valueText }: Props) {
+export function Slider({ value, onChange, label, orientation = "horizontal", disabled, className = "", valueText, steps = 100 }: Props) {
   const [local, setLocal] = useState<number | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -29,15 +31,15 @@ export function Slider({ value, onChange, label, orientation = "horizontal", dis
     <input
       type="range"
       min={0}
-      max={100}
+      max={steps}
       step={1}
-      value={Math.round(shown * 100)}
+      value={Math.round(shown * steps)}
       aria-label={label}
       aria-valuetext={(valueText ?? formatDb)(shown)}
       disabled={disabled}
       className={`fader ${orientation === "vertical" ? "vertical" : ""} ${className}`}
       onChange={(e) => {
-        const v = Number(e.currentTarget.value) / 100;
+        const v = Number(e.currentTarget.value) / steps;
         setLocal(v);
         emit(v);
       }}

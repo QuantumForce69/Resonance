@@ -90,7 +90,7 @@ impl<B: AudioBackend> AppCore<B> {
         let i = self.profile_index(id)?;
         let old = self.settings.profiles[i].parts.clone();
         let mut parts = self.capture(old.choice(), headset);
-        let captured = parts.headphones.iter().map(|p| p.model).next();
+        let captured = parts.headphones.first().map(|p| p.model);
         parts.headphones.extend(old.headphones.into_iter().filter(|p| Some(p.model) != captured));
         self.settings.profiles[i].parts = parts;
         self.publish_profiles();

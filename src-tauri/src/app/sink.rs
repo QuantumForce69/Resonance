@@ -82,6 +82,10 @@ impl crate::headset::HeadsetSink for HeadsetEvents {
     fn state(&self, state: &crate::headset::model::HeadsetState) {
         let _ = self.app.emit("headset", state);
     }
+
+    fn notice(&self, error: AudioError) {
+        push_notice(&self.app, error);
+    }
 }
 
 #[cfg(test)]

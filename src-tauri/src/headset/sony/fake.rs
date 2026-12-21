@@ -6,7 +6,7 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 
 use super::{
     link::Pipe,
-    protocol::{encode_ack, Decoder, KIND_ACK},
+    protocol::{encode_ack, encode_data, Decoder, KIND_ACK},
 };
 
 struct Inner {
@@ -24,29 +24,11 @@ struct Inner {
 #[derive(Clone)]
 pub struct FakeXm6(Arc<Mutex<Inner>>);
 
-/// Data frames use the same layout as commands, so tests build them by hand.
-fn frame(payload: &[u8]) -> Vec<u8> {
-    let mut body = vec![0x0C, 0];
-    body.extend((payload.len() as u32).to_be_bytes());
-    body.extend(payload);
-    body.push(body.iter().fold(0u8, |s, b| s.wrapping_add(*b)));
-    let mut out = vec![0x3E];
-    for b in body {
-        if (0x3C..=0x3E).contains(&b) {
-            out.extend([0x3D, b & 0xEF]);
-        } else {
-            out.push(b);
-        }
-    }
-    out.push(0x3C);
-    out
-}
-
 impl Inner {
     fn data(&mut self, payload: &[u8]) {
         if let Some(out) = &self.out {
             self.unacked += 1;
-            let _ = out.send(frame(payload));
+            let _ = out.send(encode_data(payload));
         }
     }
 

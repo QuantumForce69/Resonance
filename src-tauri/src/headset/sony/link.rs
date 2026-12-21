@@ -11,7 +11,8 @@ use super::protocol::{encode_ack, encode_command, Allowed, Decoder, Frame, KIND_
 
 const ACK_TIMEOUT: Duration = Duration::from_secs(1);
 const ACK_TRIES: u32 = 3;
-const REPLY_TIMEOUT: Duration = Duration::from_secs(2);
+/// Replies took up to 2 s on real headphones while they were also busy with a phone.
+const REPLY_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Raw bytes to and from the headphones: a Bluetooth socket in production, plain channels in tests.
 /// Dropping it closes the connection.

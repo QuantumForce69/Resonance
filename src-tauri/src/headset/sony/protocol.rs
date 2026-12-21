@@ -3,6 +3,8 @@
 //! Safety: the same command table holds factory reset, firmware update and unpairing. `Allowed` has a private
 //! field, so the constructors below are the complete list of what can reach the headphones.
 
+use crate::headset::model::AmbientMode;
+
 const START: u8 = 0x3E;
 const END: u8 = 0x3C;
 const ESCAPE: u8 = 0x3D;
@@ -41,6 +43,12 @@ fn encode(kind: u8, seq: u8, payload: &[u8]) -> Vec<u8> {
     }
     out.push(END);
     out
+}
+
+/// A data frame as the headphones would send it.
+#[cfg(test)]
+pub fn encode_data(payload: &[u8]) -> Vec<u8> {
+    encode(KIND_COMMAND, 0, payload)
 }
 
 pub fn encode_command(seq: u8, command: &Allowed) -> Vec<u8> {
@@ -120,8 +128,8 @@ impl Allowed {
             0x68,
             0x19,
             0x01,
-            u8::from(n.mode != NoiseMode::Off),
-            u8::from(n.mode == NoiseMode::Ambient),
+            u8::from(n.mode != AmbientMode::Normal),
+            u8::from(n.mode == AmbientMode::Transparency),
             u8::from(n.focus_on_voice),
             n.level.clamp(1, MAX_AMBIENT_LEVEL),
             u8::from(n.auto_level),
@@ -140,16 +148,8 @@ impl Allowed {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NoiseMode {
-    Off,
-    NoiseCancelling,
-    Ambient,
-}
-
-/// The headphones always read and write these together.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NoiseControl {
-    pub mode: NoiseMode,
+    pub mode: AmbientMode,
     pub focus_on_voice: bool,
     pub level: u8,
     pub auto_level: bool,
@@ -162,9 +162,9 @@ pub fn parse_noise(p: &[u8]) -> Option<NoiseControl> {
     match p {
         [0x67 | NOISE_NOTIFY, 0x19, _, on, ambient, voice, level, auto, sensitivity, ..] => Some(NoiseControl {
             mode: match (on, ambient) {
-                (0, _) => NoiseMode::Off,
-                (_, 0) => NoiseMode::NoiseCancelling,
-                _ => NoiseMode::Ambient,
+                (0, _) => AmbientMode::Normal,
+                (_, 0) => AmbientMode::NoiseCanceling,
+                _ => AmbientMode::Transparency,
             },
             focus_on_voice: *voice == 1,
             level: (*level).clamp(1, MAX_AMBIENT_LEVEL),
@@ -211,7 +211,7 @@ mod tests {
     }
 
     const NC: NoiseControl =
-        NoiseControl { mode: NoiseMode::NoiseCancelling, focus_on_voice: false, level: 20, auto_level: false, sensitivity: 0 };
+        NoiseControl { mode: AmbientMode::NoiseCanceling, focus_on_voice: false, level: 20, auto_level: false, sensitivity: 0 };
 
     #[test]
     fn frames_match_the_published_examples() {
@@ -278,9 +278,9 @@ mod tests {
     #[test]
     fn noise_commands_carry_every_field() {
         assert_eq!(Allowed::set_noise(&NC).0, hex("68 19 01 01 00 00 14 00 00"));
-        let ambient = NoiseControl { mode: NoiseMode::Ambient, focus_on_voice: true, level: 7, auto_level: true, sensitivity: 2 };
+        let ambient = NoiseControl { mode: AmbientMode::Transparency, focus_on_voice: true, level: 7, auto_level: true, sensitivity: 2 };
         assert_eq!(Allowed::set_noise(&ambient).0, hex("68 19 01 01 01 01 07 01 02"));
-        assert_eq!(Allowed::set_noise(&NoiseControl { mode: NoiseMode::Off, ..NC }).0, hex("68 19 01 00 00 00 14 00 00"));
+        assert_eq!(Allowed::set_noise(&NoiseControl { mode: AmbientMode::Normal, ..NC }).0, hex("68 19 01 00 00 00 14 00 00"));
         assert_eq!(Allowed::set_noise(&NoiseControl { level: 99, sensitivity: 9, ..NC }).0[6..], [20, 0, 2]);
     }
 

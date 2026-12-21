@@ -12,7 +12,7 @@ pub enum HeadsetModel {
 }
 
 impl HeadsetModel {
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             HeadsetModel::SpaceOne => "Space One",
             HeadsetModel::Wh1000xm6 => "WH-1000XM6",
@@ -23,6 +23,10 @@ impl HeadsetModel {
     pub fn from_output(name: &str) -> Option<Self> {
         [HeadsetModel::SpaceOne, HeadsetModel::Wh1000xm6].into_iter().find(|m| name.contains(m.label()))
     }
+}
+
+pub fn change_failed(e: impl std::fmt::Display) -> AudioError {
+    AudioError::Unavailable(format!("Couldn't change the headphones: {e}"))
 }
 
 pub fn unsupported() -> AudioError {

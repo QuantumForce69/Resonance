@@ -129,4 +129,6 @@ impl HeadsetSink for ChanSink {
     fn state(&self, s: &HeadsetState) {
         let _ = self.0.send(s.clone());
     }
+
+    fn notice(&self, _: crate::error::AudioError) {}
 }

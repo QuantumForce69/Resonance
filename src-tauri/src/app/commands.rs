@@ -115,6 +115,8 @@ pub async fn apply_profile(
     if parts.is_empty() {
         return Ok(());
     }
+    // The worker answers this only after it has told the headset manager about an output the profile just changed.
+    worker.state().await?;
     let connected = headset.state().await.ok().filter(|s| s.connection == Connection::Connected).and_then(|s| s.model);
     let Some(model) = connected else {
         push_notice(&app, AudioError::Unavailable("The headphones aren't connected, so their profile settings weren't applied".into()));

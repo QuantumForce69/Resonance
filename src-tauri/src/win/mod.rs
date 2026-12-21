@@ -12,7 +12,7 @@ mod shell;
 pub mod startup;
 pub mod routing;
 mod watcher;
-mod util;
+pub(crate) mod util;
 
 pub use backend::WasapiBackend;
 pub use engine::WasapiEngine;

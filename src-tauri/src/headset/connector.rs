@@ -10,8 +10,8 @@ use super::{
 
 const MODEL: DeviceModel = DeviceModel::SoundcoreA3035;
 
-/// Connects through openscq30-lib: list Space Ones Windows knows about, register the first with the
-/// library's own store if needed, and connect. `demo` uses the library's simulated device.
+/// Connects through openscq30-lib: find a connected Space One, register it with the library's own store if needed,
+/// and connect. `demo` uses the library's simulated device.
 pub struct LibConnector {
     session: OpenSCQ30Session,
     demo: bool,
@@ -34,6 +34,12 @@ impl LibConnector {
     }
 }
 
+/// The library lists every connected Bluetooth device, so without this check it could write Soundcore commands to
+/// something else, such as the WH-1000XM6.
+fn is_space_one(name: &str) -> bool {
+    HeadsetModel::from_output(name) == Some(HeadsetModel::SpaceOne)
+}
+
 #[async_trait]
 impl HeadsetConnector for LibConnector {
     async fn connect(&self, _output: Option<HeadsetModel>) -> Result<Option<Arc<dyn HeadsetDevice>>, String> {
@@ -43,7 +49,7 @@ impl HeadsetConnector for LibConnector {
             self.session.list_devices(MODEL).await
         }
         .map_err(|e| e.to_string())?;
-        let Some(descriptor) = listed.into_iter().next() else { return Ok(None) };
+        let Some(descriptor) = listed.into_iter().find(|d| self.demo || is_space_one(&d.name)) else { return Ok(None) };
         let paired = self.session.paired_devices().await.map_err(|e| e.to_string())?;
         if !paired.iter().any(|p| p.mac_address == descriptor.mac_address && p.model == MODEL) {
             self.session
@@ -96,6 +102,12 @@ mod tests {
 
     fn on() -> Answer {
         Ok(Some(FakeDevice::new()))
+    }
+
+    #[test]
+    fn only_a_space_one_gets_soundcore_commands() {
+        assert!(is_space_one("soundcore Space One"));
+        assert!(!is_space_one("WH-1000XM6") && !is_space_one("MX Master 3"));
     }
 
     #[tokio::test]

@@ -1,10 +1,10 @@
 //! Sony WH-1000XM6 control.
 
-pub mod device;
+mod device;
 #[cfg(test)]
-pub(crate) mod fake;
-pub mod link;
-pub mod protocol;
-pub mod socket;
+mod fake;
+mod link;
+mod protocol;
+mod socket;
 
 pub use device::SonyConnector;

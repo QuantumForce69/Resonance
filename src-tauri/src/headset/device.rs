@@ -10,9 +10,9 @@ use tokio::sync::watch;
 
 use super::{
     mapping::{command_values, read_state, SettingSource},
-    model::{HeadsetCommand, HeadsetModel, HeadsetState},
+    model::{change_failed, HeadsetCommand, HeadsetModel, HeadsetState},
 };
-use crate::error::{AudioError, Result};
+use crate::error::Result;
 
 /// A connected headset. Implemented once per brand, and by test fakes.
 #[async_trait]
@@ -62,6 +62,6 @@ impl HeadsetDevice for LibDevice {
         self.device
             .set_setting_values(values)
             .await
-            .map_err(|e| AudioError::Unavailable(format!("Couldn't change the headphones: {e}")))
+            .map_err(change_failed)
     }
 }

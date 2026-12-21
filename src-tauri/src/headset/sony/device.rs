@@ -19,11 +19,11 @@ use crate::{
     error::{AudioError, Result},
     headset::{
         device::{HeadsetConnector, HeadsetDevice},
-        model::{unsupported, AmbientMode, AmbientSound, Battery, Connection, HeadsetCommand, HeadsetModel, HeadsetState},
+        model::{change_failed, unsupported, AmbientMode, AmbientSound, Battery, Connection, HeadsetCommand, HeadsetModel, HeadsetState},
     },
 };
 
-const MODEL_NAME: &str = "WH-1000XM6";
+const MODEL_NAME: &str = HeadsetModel::Wh1000xm6.label();
 const SETUP_TIMEOUT: Duration = Duration::from_secs(15);
 /// The headphones announce mode changes themselves; this keeps the battery fresh and notices a dead link.
 const BATTERY_EVERY: Duration = Duration::from_secs(120);
@@ -61,10 +61,6 @@ type Request = (HeadsetCommand, oneshot::Sender<Result<()>>);
 pub struct SonyDevice {
     requests: mpsc::UnboundedSender<Request>,
     shared: Arc<Shared>,
-}
-
-fn link_error(e: LinkError) -> AudioError {
-    AudioError::Unavailable(format!("Couldn't change the headphones: {e}"))
 }
 
 impl SonyDevice {
@@ -120,8 +116,8 @@ impl HeadsetDevice for SonyDevice {
 
     async fn execute(&self, cmd: &HeadsetCommand) -> Result<()> {
         let (reply, result) = oneshot::channel();
-        self.requests.send((cmd.clone(), reply)).map_err(|_| link_error(LinkError::Closed))?;
-        result.await.map_err(|_| link_error(LinkError::Closed))?
+        self.requests.send((cmd.clone(), reply)).map_err(|_| change_failed(LinkError::Closed))?;
+        result.await.map_err(|_| change_failed(LinkError::Closed))?
     }
 }
 
@@ -136,7 +132,7 @@ fn ambient_sound(n: &NoiseControl) -> AmbientSound {
 
 /// Whether the headphones did what was asked. Ambient settings only count in ambient mode.
 fn took(now: &NoiseControl, wanted: &NoiseControl) -> bool {
-    now.mode == wanted.mode && (now.mode != NoiseMode::Ambient || ambient_sound(now) == ambient_sound(wanted))
+    now.mode == wanted.mode && (now.mode != AmbientMode::Transparency || ambient_sound(now) == ambient_sound(wanted))
 }
 
 /// Owns the link: the headphones handle one command at a time.
@@ -161,7 +157,13 @@ impl Actor {
                 },
                 request = inbox.recv() => {
                     let Some((cmd, reply)) = request else { return };
-                    let _ = reply.send(self.execute(&cmd).await);
+                    match self.execute(&cmd).await {
+                        Ok(result) => { let _ = reply.send(result); }
+                        Err(e) => {
+                            let _ = reply.send(Err(change_failed(e)));
+                            break;
+                        }
+                    }
                 }
                 _ = battery.tick() => if self.refresh_battery().await.is_err() { break },
             }
@@ -182,14 +184,10 @@ impl Actor {
         let mut state = self.shared.state();
         if let Some(n) = parse_noise(p) {
             self.noise = Some(n);
-            if n.mode == NoiseMode::Ambient {
+            if n.mode == AmbientMode::Transparency {
                 self.for_ambient = None;
             }
-            state.ambient_mode = Some(match n.mode {
-                NoiseMode::Off => AmbientMode::Normal,
-                NoiseMode::NoiseCancelling => AmbientMode::NoiseCanceling,
-                NoiseMode::Ambient => AmbientMode::Transparency,
-            });
+            state.ambient_mode = Some(n.mode);
             state.ambient = Some(ambient_sound(&self.for_ambient.unwrap_or(n)));
         } else if let Some((level, charging)) = parse_battery(p) {
             state.battery = Some(Battery { level, max: 100, charging });
@@ -200,64 +198,58 @@ impl Actor {
         self.shared.changes.send_replace(());
     }
 
-    async fn execute(&mut self, cmd: &HeadsetCommand) -> Result<()> {
+    /// The outer error means the link is dead; the inner one is only about this command.
+    async fn execute(&mut self, cmd: &HeadsetCommand) -> std::result::Result<Result<()>, LinkError> {
         if *cmd == HeadsetCommand::PowerOff {
             if !self.shared.state().can_power_off {
-                return Err(unsupported());
+                return Ok(Err(unsupported()));
             }
             return match self.link.send(&Allowed::power_off()).await {
                 // They may switch off before acknowledging.
-                Ok(()) | Err(LinkError::Closed) => Ok(()),
-                Err(e) => Err(link_error(e)),
+                Ok(()) | Err(LinkError::Closed) => Ok(Ok(())),
+                Err(e) => Err(e),
             };
         }
         // Start from the newest settings, in case the button on the headphones was just pressed.
         while let Some(p) = self.link.queued() {
             self.apply(&p);
         }
-        let now = self.noise.ok_or_else(unsupported)?;
+        let Some(now) = self.noise else { return Ok(Err(unsupported())) };
         let mut wanted = NoiseControl { mode: now.mode, ..self.for_ambient.unwrap_or(now) };
         match cmd {
-            HeadsetCommand::SetAmbientMode { mode } => {
-                wanted.mode = match mode {
-                    AmbientMode::Normal => NoiseMode::Off,
-                    AmbientMode::NoiseCanceling => NoiseMode::NoiseCancelling,
-                    AmbientMode::Transparency => NoiseMode::Ambient,
-                }
-            }
+            HeadsetCommand::SetAmbientMode { mode } => wanted.mode = *mode,
             HeadsetCommand::SetAmbientLevel { level } => wanted.level = (*level).clamp(1, MAX_AMBIENT_LEVEL),
             HeadsetCommand::SetAutoAmbient { enabled } => wanted.auto_level = *enabled,
             HeadsetCommand::SetFocusOnVoice { enabled } => wanted.focus_on_voice = *enabled,
-            _ => return Err(unsupported()),
+            _ => return Ok(Err(unsupported())),
         }
-        if wanted.mode != NoiseMode::Ambient && !matches!(cmd, HeadsetCommand::SetAmbientMode { .. }) {
+        if wanted.mode != AmbientMode::Transparency && !matches!(cmd, HeadsetCommand::SetAmbientMode { .. }) {
             self.for_ambient = Some(wanted);
             self.shared.state().ambient = Some(ambient_sound(&wanted));
             self.shared.changes.send_replace(());
-            return Ok(());
+            return Ok(Ok(()));
         }
         if took(&now, &wanted) {
-            return Ok(());
+            return Ok(Ok(()));
         }
-        self.link.send(&Allowed::set_noise(&wanted)).await.map_err(link_error)?;
+        self.link.send(&Allowed::set_noise(&wanted)).await?;
         match self.link.wait_for(NOISE_NOTIFY, CHANGE_TIMEOUT).await {
             Ok(p) => self.apply(&p),
             Err(LinkError::NoAnswer) => {}
-            Err(e) => return Err(link_error(e)),
+            Err(e) => return Err(e),
         }
         // No announcement, or one about something else: ask what they're actually doing.
         if !self.noise.is_some_and(|n| took(&n, &wanted)) {
-            let reply = self.link.request(&Allowed::get_noise()).await.map_err(link_error)?;
+            let reply = self.link.request(&Allowed::get_noise()).await?;
             self.apply(&reply);
         }
-        match self.noise {
-            Some(n) if took(&n, &wanted) => {}
+        Ok(match self.noise {
+            Some(n) if took(&n, &wanted) => Ok(()),
             Some(n) if n.mode == wanted.mode => {
-                return Err(AudioError::Unavailable("The headphones didn't keep that setting. Try again".into()));
+                Err(AudioError::Unavailable("The headphones didn't keep that setting. Try again".into()))
             }
-            _ => return Err(AudioError::Unavailable("The headphones didn't switch. Try again while you're wearing them".into())),
-        }
-        Ok(())
+            _ => Err(AudioError::Unavailable("The headphones didn't switch. Try again while you're wearing them".into())),
+        })
     }
 }
 
@@ -366,6 +358,15 @@ mod tests {
         let (_fake, d) = device().await;
         let e = d.execute(&HeadsetCommand::SetManualNc { level: 3 }).await.unwrap_err();
         assert_eq!(e.code(), "invalid");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn unresponsive_headphones_are_disconnected() {
+        let (fake, d) = device().await;
+        let mut status = d.connection_status();
+        fake.ignore_next(usize::MAX);
+        assert!(d.execute(&HeadsetCommand::SetAmbientMode { mode: AmbientMode::Normal }).await.is_err());
+        status.wait_for(|s| *s == ConnectionStatus::Disconnected).await.unwrap();
     }
 
     #[tokio::test(start_paused = true)]

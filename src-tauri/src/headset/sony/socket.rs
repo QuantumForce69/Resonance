@@ -17,6 +17,7 @@ use windows::{
 };
 
 use super::link::Pipe;
+use crate::win::util::text_until_nul;
 
 /// Sony's control service on the XM5 and newer.
 const SERVICE: GUID = GUID::from_u128(0x956C7B26_D49A_4BA8_B03F_B17D393CB6E2);
@@ -58,8 +59,7 @@ unsafe fn find_on_radio(radio: HANDLE, name: &str) -> Option<(String, u64)> {
     let devices = BluetoothFindFirstDevice(&search, &mut info).ok()?;
     let mut found = None;
     loop {
-        let len = info.szName.iter().position(|c| *c == 0).unwrap_or(info.szName.len());
-        let device = String::from_utf16_lossy(&info.szName[..len]);
+        let device = text_until_nul(&info.szName).unwrap_or_default();
         if info.fConnected.as_bool() && device.contains(name) {
             found = Some((device, info.Address.Anonymous.ullLong));
             break;

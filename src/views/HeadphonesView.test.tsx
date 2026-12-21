@@ -85,8 +85,8 @@ describe("HeadphonesView", () => {
 
   it("controls the WH-1000XM6's ambient sound", () => {
     render(withHeadset(makeXm6(), <HeadphonesView />));
-    fireEvent.change(screen.getByRole("slider", { name: "Ambient level" }), { target: { value: "100" } });
-    expect(api.sendHeadset).toHaveBeenCalledWith({ type: "setAmbientLevel", level: 20 });
+    fireEvent.change(screen.getByRole("slider", { name: "Ambient level" }), { target: { value: "7" } });
+    expect(api.sendHeadset).toHaveBeenCalledWith({ type: "setAmbientLevel", level: 8 });
     fireEvent.click(screen.getByRole("switch", { name: "Adjust automatically" }));
     expect(api.sendHeadset).toHaveBeenCalledWith({ type: "setAutoAmbient", enabled: true });
     fireEvent.click(screen.getByRole("switch", { name: "Focus on voice" }));

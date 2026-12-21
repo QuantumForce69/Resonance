@@ -74,6 +74,7 @@ function Ambient({ ambient, disabled }: { ambient: AmbientSound; disabled: boole
           label="Ambient level"
           className="w-full"
           value={(ambient.level - 1) / steps}
+          steps={steps}
           disabled={disabled || ambient.autoLevel}
           valueText={(x) => `${toLevel(x)} of ${ambient.maxLevel}`}
           onChange={(x) => runHeadset({ type: "setAmbientLevel", level: toLevel(x) })}
