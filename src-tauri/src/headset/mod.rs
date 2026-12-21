@@ -6,6 +6,7 @@ pub mod manager;
 pub mod mapping;
 pub mod model;
 pub mod part;
+pub mod sony;
 
 pub use connector::{AnyHeadset, LibConnector};
 pub use manager::{run, HeadsetHandle, HeadsetSink};
