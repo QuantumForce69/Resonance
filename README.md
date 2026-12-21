@@ -52,8 +52,11 @@ interface, and it stays out of the way: in the tray it uses about **1 % of one C
 - **Duck while I talk** lowers the sent apps automatically when you speak.
 
 ### 🎧 Headphones
-- Soundcore **Space One** control: noise cancelling / transparency / normal, EQ presets and a custom 8-band EQ,
-  battery, firmware and serial number.
+- Soundcore **Space One**: noise cancelling / transparency / normal, EQ presets and a custom 8-band EQ, battery,
+  firmware and serial number.
+- Sony **WH-1000XM6**: noise cancelling / ambient sound / off, ambient level, automatic level, focus on voice, battery
+  percentage and power off.
+- With both connected, Resonance controls the one Windows plays through.
 
 ### 🗂️ Profiles
 - Save your setup as a profile, choosing which parts it controls: app volumes and routing, mic processing and
@@ -96,7 +99,8 @@ audio. The audio thread runs at "Pro Audio" priority and never allocates memory.
   (preinstalled on Windows 11).
 - [VB-Cable](https://vb-audio.com/Cable/) (free) for the processed microphone and call mix. Everything else works
   without it, and the first-run setup links to it.
-- A Soundcore Space One, paired over Bluetooth, for the Headphones page (optional).
+- A Soundcore Space One or Sony WH-1000XM6, paired over Bluetooth, for the Headphones page (optional). While Resonance is
+  connected to the XM6, Sony's Sound Connect app may not be able to control them; quit Resonance to use it.
 
 ## Install
 
@@ -141,7 +145,7 @@ src-tauri/src/
   app_state/          the controller: settings, profiles, processing, call sends
   engine/             real-time audio: DSP chain, call bus, ducker, resampling and drift correction
   win/                Windows APIs: WASAPI sessions and endpoints, process loopback, start-up shortcut
-  headset/            Soundcore Space One over Bluetooth (via OpenSCQ30)
+  headset/            headphone control over Bluetooth: Soundcore (via OpenSCQ30) and Sony
 streamdeck/           Stream Deck plugin (Rust): the Mic Mute key
 docs/superpowers/     design specs and implementation plans for each phase
 ```
@@ -157,6 +161,9 @@ docs/superpowers/     design specs and implementation plans for each phase
 ## Credits
 
 - [OpenSCQ30](https://github.com/oppzippy/OpenSCQ30): Soundcore headphone protocol
+- [SonyHeadphonesClient](https://github.com/mos9527/SonyHeadphonesClient),
+  [xm-control](https://github.com/Gronck2/xm-control) and [hush](https://github.com/ismoilovdevml/hush): documentation of
+  Sony's headphone protocol
 - [nnnoiseless](https://github.com/jneem/nnnoiseless): Rust port of Xiph's [RNNoise](https://github.com/xiph/rnnoise)
 - [rubato](https://github.com/HEnquist/rubato): resampling
 - [VB-Cable](https://vb-audio.com/Cable/) by VB-Audio: the virtual audio device

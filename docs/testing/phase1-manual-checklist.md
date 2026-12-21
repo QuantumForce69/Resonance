@@ -99,3 +99,23 @@ Run with `npm.cmd run tauri dev` (or the installed build). Tick each item.
 - [ ] Settings → turn on **Restart audio when a device comes back**. Unplug a USB device Resonance is using: a
       "… disconnected" notice appears. Plug it back in: audio restarts once, about 2 s later.
 - [ ] With the setting off, unplugging and replugging does nothing extra.
+
+## Sony WH-1000XM6
+
+Wear the headphones, connected to this PC, with Sound Connect closed on the phone.
+
+- [ ] The Headphones page shows the XM6 with a battery percentage and firmware, and no EQ, strength or serial number.
+- [ ] Noise cancelling / Ambient sound / Off switch from the page and the tray flyout, and you hear each change.
+- [ ] In Ambient sound, dragging the level is smooth and audible. "Adjust automatically" disables the slider.
+- [ ] Focus on voice changes what you hear. Changing one setting leaves the others alone.
+- [ ] Pressing the NC/AMB button updates Resonance within about a second.
+- [ ] Save a profile in Ambient sound with a level of 5, switch to noise cancelling at another level, then apply the
+      profile: the headphones go to ambient sound at 5.
+- [ ] Power off asks first. Cancel does nothing. "Power off now" turns them off and shows "Switched off".
+- [ ] Turning them back on reconnects without clicking anything.
+- [ ] Restart audio reconnects the XM6.
+- [ ] With the Space One connected too, changing the Windows output between them switches the page to that headset.
+- [ ] A profile saved before this version still applies to the Space One. After Update with the XM6 connected, it applies
+      to both.
+- [ ] Open Sound Connect on the phone while Resonance is connected. Note whether it can still control the headphones, and
+      correct the README if it can.
