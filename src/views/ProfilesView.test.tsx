@@ -13,7 +13,7 @@ vi.mock("../lib/api", () => ({
 
 const withProfiles = () =>
   makeState({
-    profiles: [makeProfile({ id: "p1", name: "Gaming" }), makeProfile({ id: "p2", name: "Work", parts: { apps: null, processing: null, headphones: null, defaultOutput: "out1" } })],
+    profiles: [makeProfile({ id: "p1", name: "Gaming" }), makeProfile({ id: "p2", name: "Work", parts: { apps: null, processing: null, headphones: [], defaultOutput: "out1" } })],
     activeProfile: "p1",
   });
 

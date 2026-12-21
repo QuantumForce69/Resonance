@@ -52,7 +52,7 @@ export function makeProcessing(p: Partial<ProcessingView> = {}): ProcessingView 
 export function makeProfile(p: Partial<Profile> & { id: string }): Profile {
   return {
     name: `Profile ${p.id}`,
-    parts: { apps: {}, processing: null, headphones: null, defaultOutput: null },
+    parts: { apps: {}, processing: null, headphones: [], defaultOutput: null },
     ...p,
   };
 }
@@ -84,6 +84,7 @@ import type { HeadsetState } from "../lib/types";
 export function makeHeadset(p: Partial<HeadsetState> = {}): HeadsetState {
   return {
     connection: { state: "connected" },
+    model: "spaceOne",
     name: "soundcore Space One",
     ambientMode: "noiseCanceling",
     ncMode: "manual",
@@ -91,6 +92,7 @@ export function makeHeadset(p: Partial<HeadsetState> = {}): HeadsetState {
     adaptiveNc: 2,
     transparency: 4,
     windNoise: false,
+    ambient: null,
     battery: { level: 4, max: 5, charging: null },
     eq: {
       presets: [
@@ -106,6 +108,28 @@ export function makeHeadset(p: Partial<HeadsetState> = {}): HeadsetState {
     },
     firmware: "06.87",
     serial: "3035705028ABCDEF",
+    canPowerOff: false,
     ...p,
   };
+}
+
+/** A connected WH-1000XM6 in ambient sound mode. */
+export function makeXm6(p: Partial<HeadsetState> = {}): HeadsetState {
+  return makeHeadset({
+    model: "wh1000xm6",
+    name: "WH-1000XM6",
+    ambientMode: "transparency",
+    ncMode: null,
+    manualNc: null,
+    adaptiveNc: null,
+    transparency: null,
+    windNoise: null,
+    ambient: { level: 7, maxLevel: 20, autoLevel: false, focusOnVoice: false },
+    battery: { level: 56, max: 100, charging: false },
+    eq: null,
+    firmware: "3.1.5",
+    serial: null,
+    canPowerOff: true,
+    ...p,
+  });
 }

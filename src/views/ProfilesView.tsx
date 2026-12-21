@@ -44,7 +44,7 @@ function SaveForm() {
         {PARTS.map(({ key, label }) => {
           const disabled = key === "headphones" && !headsetOn;
           return (
-            <label key={key} className={`flex items-center gap-2 text-[13px] ${disabled ? "text-dim" : "text-paper"}`} title={disabled ? "Connect the Space One to include it" : undefined}>
+            <label key={key} className={`flex items-center gap-2 text-[13px] ${disabled ? "text-dim" : "text-paper"}`} title={disabled ? "Connect your headphones to include them" : undefined}>
               <input
                 type="checkbox"
                 aria-label={label}

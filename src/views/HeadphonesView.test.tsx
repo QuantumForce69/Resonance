@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useStore } from "../lib/store";
 import type { HeadsetState } from "../lib/types";
 import { HeadphonesView } from "./HeadphonesView";
-import { makeHeadset } from "../test/fixtures";
+import { makeHeadset, makeXm6 } from "../test/fixtures";
 import * as api from "../lib/api";
 
 vi.mock("../lib/api", () => ({ sendHeadset: vi.fn().mockResolvedValue(undefined) }));
@@ -81,5 +81,44 @@ describe("HeadphonesView", () => {
     expect(screen.getByRole("radio", { name: "Transparency" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(api.sendHeadset).toHaveBeenCalledWith({ type: "retry" });
+  });
+
+  it("controls the WH-1000XM6's ambient sound", () => {
+    render(withHeadset(makeXm6(), <HeadphonesView />));
+    fireEvent.change(screen.getByRole("slider", { name: "Ambient level" }), { target: { value: "100" } });
+    expect(api.sendHeadset).toHaveBeenCalledWith({ type: "setAmbientLevel", level: 20 });
+    fireEvent.click(screen.getByRole("switch", { name: "Adjust automatically" }));
+    expect(api.sendHeadset).toHaveBeenCalledWith({ type: "setAutoAmbient", enabled: true });
+    fireEvent.click(screen.getByRole("switch", { name: "Focus on voice" }));
+    expect(api.sendHeadset).toHaveBeenCalledWith({ type: "setFocusOnVoice", enabled: true });
+  });
+
+  it("locks the ambient level while it adjusts automatically", () => {
+    render(withHeadset(makeXm6({ ambient: { level: 7, maxLevel: 20, autoLevel: true, focusOnVoice: false } }), <HeadphonesView />));
+    expect(screen.getByRole("slider", { name: "Ambient level" })).toBeDisabled();
+  });
+
+  it("shows only what the WH-1000XM6 has", () => {
+    render(withHeadset(makeXm6({ ambientMode: "noiseCanceling" }), <HeadphonesView />));
+    expect(screen.getByText("56%")).toBeInTheDocument();
+    expect(screen.queryByText("Strength")).toBeNull();
+    expect(screen.queryByText("Equalizer")).toBeNull();
+    expect(screen.queryByText("Serial number")).toBeNull();
+    expect(screen.queryByRole("slider")).toBeNull();
+  });
+
+  it("powers off only after a confirmation", () => {
+    render(withHeadset(makeXm6(), <HeadphonesView />));
+    fireEvent.click(screen.getByRole("button", { name: "Power off" }));
+    expect(api.sendHeadset).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Power off" }));
+    fireEvent.click(screen.getByRole("button", { name: "Power off now" }));
+    expect(api.sendHeadset).toHaveBeenCalledWith({ type: "powerOff" });
+  });
+
+  it("offers no power off on the Space One", () => {
+    render(withHeadset(makeHeadset(), <HeadphonesView />));
+    expect(screen.queryByRole("button", { name: "Power off" })).toBeNull();
   });
 });

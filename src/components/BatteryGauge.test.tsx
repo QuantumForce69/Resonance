@@ -11,4 +11,11 @@ describe("BatteryGauge", () => {
     render(<BatteryGauge battery={{ level: 1, max: 5, charging: true }} />);
     expect(screen.getByRole("img", { name: "Battery 1 of 5, charging" })).toBeInTheDocument();
   });
+
+  it("fills five cells from a percentage", () => {
+    const { container } = render(<BatteryGauge battery={{ level: 56, max: 100, charging: false }} />);
+    expect(screen.getByRole("img", { name: "Battery 56%" })).toBeInTheDocument();
+    expect(container.querySelectorAll("[class*='rounded-[2px]']")).toHaveLength(5);
+    expect(container.querySelectorAll("[class*='bg-lilac']")).toHaveLength(3);
+  });
 });

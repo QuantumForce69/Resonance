@@ -126,6 +126,7 @@ export interface AppSnapshot {
 }
 
 export interface HeadsetPart {
+  model: HeadsetModel;
   ambientMode: AmbientMode | null;
   ncMode: NcMode | null;
   manualNc: number | null;
@@ -133,6 +134,9 @@ export interface HeadsetPart {
   windNoise: boolean | null;
   eqPreset: string | null;
   eqBands: number[] | null;
+  ambientLevel: number | null;
+  autoAmbient: boolean | null;
+  focusOnVoice: boolean | null;
 }
 
 export interface ProcessingPart {
@@ -143,7 +147,8 @@ export interface ProcessingPart {
 export interface ProfileParts {
   apps: Record<string, AppSnapshot> | null;
   processing: ProcessingPart | null;
-  headphones: HeadsetPart | null;
+  /** At most one per headset model. */
+  headphones: HeadsetPart[];
   defaultOutput: string | null;
 }
 
@@ -205,6 +210,7 @@ export interface CmdError {
   message: string;
 }
 
+export type HeadsetModel = "spaceOne" | "wh1000xm6";
 export type AmbientMode = "noiseCanceling" | "transparency" | "normal";
 export type NcMode = "adaptive" | "manual";
 
@@ -212,6 +218,7 @@ export type HeadsetConnection =
   | { state: "connecting" }
   | { state: "connected" }
   | { state: "notFound" }
+  | { state: "switchedOff" }
   | { state: "disconnected"; retryInSecs: number };
 
 export interface Battery {
@@ -235,8 +242,17 @@ export interface HeadsetEq {
   fractionDigits: number;
 }
 
+/** WH-1000XM6 only. The level runs from 1 to `maxLevel`. */
+export interface AmbientSound {
+  level: number;
+  maxLevel: number;
+  autoLevel: boolean;
+  focusOnVoice: boolean;
+}
+
 export interface HeadsetState {
   connection: HeadsetConnection;
+  model: HeadsetModel | null;
   name: string | null;
   ambientMode: AmbientMode | null;
   ncMode: NcMode | null;
@@ -244,10 +260,12 @@ export interface HeadsetState {
   adaptiveNc: number | null;
   transparency: number | null;
   windNoise: boolean | null;
+  ambient: AmbientSound | null;
   battery: Battery | null;
   eq: HeadsetEq | null;
   firmware: string | null;
   serial: string | null;
+  canPowerOff: boolean;
 }
 
 export type HeadsetCommand =
@@ -258,4 +276,8 @@ export type HeadsetCommand =
   | { type: "setWindNoise"; enabled: boolean }
   | { type: "setEqPreset"; preset: string }
   | { type: "setEqBands"; values: number[] }
+  | { type: "setAmbientLevel"; level: number }
+  | { type: "setAutoAmbient"; enabled: boolean }
+  | { type: "setFocusOnVoice"; enabled: boolean }
+  | { type: "powerOff" }
   | { type: "retry" };

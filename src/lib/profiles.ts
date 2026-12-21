@@ -9,5 +9,6 @@ export const PARTS: { key: keyof PartChoice; label: string }[] = [
 
 /** Labels of the parts a profile controls. */
 export function partLabels(p: Profile): string[] {
-  return PARTS.filter((part) => p.parts[part.key] !== null).map((part) => part.label);
+  const has = (part: unknown) => (Array.isArray(part) ? part.length > 0 : part !== null);
+  return PARTS.filter(({ key }) => has(p.parts[key])).map((part) => part.label);
 }

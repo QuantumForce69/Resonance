@@ -1,4 +1,4 @@
-import { AMBIENT_OPTIONS, connectionLabel, isConnected } from "../lib/headset";
+import { ambientOptions, batteryText, connectionLabel, isConnected } from "../lib/headset";
 import { runHeadset, useStore } from "../lib/store";
 import { BatteryGauge } from "./BatteryGauge";
 import { LeverSwitch } from "./LeverSwitch";
@@ -11,9 +11,12 @@ export function HeadsetStrip() {
   return (
     <section aria-label="Headphones" className="border-b border-groove px-[18px] py-3">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="truncate text-[13px] font-medium">{headset.name ?? "Space One"}</span>
+        <span className="truncate text-[13px] font-medium">{headset.name ?? "Headphones"}</span>
         {connected && headset.battery ? (
-          <BatteryGauge battery={headset.battery} size="sm" />
+          <span className="flex items-center gap-2">
+            {headset.battery.max === 100 && <span className="num text-[12px] text-fog">{batteryText(headset.battery)}</span>}
+            <BatteryGauge battery={headset.battery} size="sm" />
+          </span>
         ) : (
           <span className="text-[12px] text-dim">{connectionLabel(headset.connection)}</span>
         )}
@@ -23,7 +26,7 @@ export function HeadsetStrip() {
           className="w-full"
           label="Noise control"
           value={headset.ambientMode}
-          options={AMBIENT_OPTIONS}
+          options={ambientOptions(headset.model)}
           onChange={(mode) => runHeadset({ type: "setAmbientMode", mode })}
         />
       )}
