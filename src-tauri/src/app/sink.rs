@@ -5,8 +5,11 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::{control::MicStatus, tray, wnd::VisibleWindows};
 use crate::{
     error::{AudioError, Result},
-    headset::{model::HeadsetCommand, HeadsetHandle},
-    model::{MeterFrame, UiState},
+    headset::{
+        model::{HeadsetCommand, HeadsetModel},
+        HeadsetHandle,
+    },
+    model::{Device, Flow, MeterFrame, UiState},
     worker::EventSink,
 };
 
@@ -25,8 +28,17 @@ pub struct TauriSink {
     pub app: AppHandle,
 }
 
+/// The supported headset Windows plays through, if any. Aliases are ignored: they're only names in Resonance.
+fn output_headset(devices: &[Device]) -> Option<HeadsetModel> {
+    let output = devices.iter().find(|d| d.flow == Flow::Render && d.default_console)?;
+    HeadsetModel::from_output(&output.original_name)
+}
+
 impl EventSink for TauriSink {
     fn state(&self, state: &UiState) {
+        if let Some(headset) = self.app.try_state::<HeadsetHandle>() {
+            headset.set_output(output_headset(&state.devices));
+        }
         let _ = self.app.emit("state", state);
     }
 
@@ -69,5 +81,26 @@ pub struct HeadsetEvents {
 impl crate::headset::HeadsetSink for HeadsetEvents {
     fn state(&self, state: &crate::headset::model::HeadsetState) {
         let _ = self.app.emit("headset", state);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{app_state::AppCore, fake::FakeBackend, model::Command, settings::Settings};
+
+    #[test]
+    fn finds_the_headset_windows_plays_through() {
+        let mut xm6 = FakeBackend::named("xm6", Flow::Render, "Headphones (WH-1000XM6)");
+        xm6.default_console = true;
+        let other = FakeBackend::named("s1", Flow::Render, "Headphones (soundcore Space One)");
+        let mut core = AppCore::new(FakeBackend { devices: vec![other, xm6], ..Default::default() }, Settings::default());
+        core.refresh().unwrap();
+        core.apply(Command::SetDeviceAlias { id: "xm6".into(), alias: Some("My headphones".into()) }).unwrap();
+        assert_eq!(output_headset(&core.state().devices), Some(HeadsetModel::Wh1000xm6));
+        core.apply(Command::SetDefaultDevice { id: "s1".into(), role: crate::model::Role::Console }).unwrap();
+        core.refresh().unwrap();
+        assert_eq!(output_headset(&core.state().devices), Some(HeadsetModel::SpaceOne));
+        assert_eq!(output_headset(&[]), None);
     }
 }

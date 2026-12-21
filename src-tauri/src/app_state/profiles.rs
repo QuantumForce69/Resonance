@@ -55,7 +55,8 @@ impl<B: AudioBackend> AppCore<B> {
         } else {
             None
         };
-        ProfileParts { apps, processing, headphones: if choice.headphones { headset } else { None }, default_output }
+        let headphones = if choice.headphones { headset.into_iter().collect() } else { Vec::new() };
+        ProfileParts { apps, processing, headphones, default_output }
     }
 
     fn publish_profiles(&mut self) {
@@ -74,7 +75,7 @@ impl<B: AudioBackend> AppCore<B> {
             return Err(AudioError::Invalid("Choose at least one part for the profile".into()));
         }
         if choice.headphones && headset.is_none() {
-            return Err(AudioError::Unavailable("Connect the Space One to save its settings".into()));
+            return Err(AudioError::Unavailable("Connect your headphones to save their settings".into()));
         }
         let parts = self.capture(choice, headset);
         let id = next_id(&self.settings.profiles);
@@ -84,14 +85,13 @@ impl<B: AudioBackend> AppCore<B> {
         Ok(())
     }
 
-    /// Re-captures the profile's parts; its saved headphone settings stay if the Space One isn't connected.
+    /// Re-captures the profile's parts. Settings saved for a headset that isn't connected stay as they are.
     pub(super) fn update_profile(&mut self, id: &str, headset: Option<HeadsetPart>) -> Result<()> {
         let i = self.profile_index(id)?;
         let old = self.settings.profiles[i].parts.clone();
         let mut parts = self.capture(old.choice(), headset);
-        if old.headphones.is_some() && parts.headphones.is_none() {
-            parts.headphones = old.headphones;
-        }
+        let captured = parts.headphones.iter().map(|p| p.model).next();
+        parts.headphones.extend(old.headphones.into_iter().filter(|p| Some(p.model) != captured));
         self.settings.profiles[i].parts = parts;
         self.publish_profiles();
         Ok(())

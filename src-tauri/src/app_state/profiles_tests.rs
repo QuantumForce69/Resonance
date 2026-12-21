@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     fake::{FakeBackend, FakeEngine},
-    headset::part::HeadsetPart,
+    headset::{model::HeadsetModel, part::HeadsetPart},
     profile::{AppOutput, PartChoice},
 };
 
@@ -64,7 +64,7 @@ fn saving_captures_only_the_chosen_parts() {
     assert_eq!(apps["spotify.exe"].volume, 1.0);
     assert_eq!(apps["spotify.exe"].output, AppOutput::Default);
     assert_eq!(p.parts.default_output.as_deref(), Some("out1"));
-    assert!(p.parts.processing.is_none() && p.parts.headphones.is_none());
+    assert!(p.parts.processing.is_none() && p.parts.headphones.is_empty());
     assert_eq!(c.state().active_profile.as_deref(), Some("p1"));
     assert!(c.take_settings_dirty());
 }
@@ -78,7 +78,7 @@ fn saving_needs_a_name_a_part_and_connected_headphones() {
     assert_eq!(save(&mut c, "Quiet", headphones).unwrap_err().code(), "unavailable");
     let part = HeadsetPart { transparency: Some(3), ..Default::default() };
     c.apply(Command::SaveProfile { name: "Quiet".into(), parts: headphones, headset: Some(part.clone()) }).unwrap();
-    assert_eq!(c.state().profiles[0].parts.headphones, Some(part));
+    assert_eq!(c.state().profiles[0].parts.headphones, vec![part]);
 }
 
 #[test]
@@ -165,8 +165,21 @@ fn update_recaptures_existing_parts_and_keeps_headphones_when_disconnected() {
     c.apply(Command::UpdateProfile { id: "p1".into(), headset: None }).unwrap();
     let p = &c.state().profiles[0];
     assert!((p.parts.apps.as_ref().unwrap()["chrome.exe"].volume - 0.2).abs() < 1e-6);
-    assert_eq!(p.parts.headphones, Some(part));
+    assert_eq!(p.parts.headphones, vec![part]);
     assert!(p.parts.processing.is_none() && p.parts.default_output.is_none());
+}
+
+#[test]
+fn update_adds_or_replaces_only_the_connected_headset() {
+    let (mut c, _) = core();
+    let choice = PartChoice { headphones: true, ..Default::default() };
+    let space_one = HeadsetPart { manual_nc: Some(5), ..Default::default() };
+    let xm6 = |level| HeadsetPart { model: HeadsetModel::Wh1000xm6, ambient_level: Some(level), ..Default::default() };
+    c.apply(Command::SaveProfile { name: "Quiet".into(), parts: choice, headset: Some(space_one.clone()) }).unwrap();
+    for level in [4, 9] {
+        c.apply(Command::UpdateProfile { id: "p1".into(), headset: Some(xm6(level)) }).unwrap();
+        assert_eq!(c.state().profiles[0].parts.headphones, vec![xm6(level), space_one.clone()]);
+    }
 }
 
 #[test]

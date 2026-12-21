@@ -35,6 +35,9 @@ pub fn run() {
         .manage(control::MicStatus::default())
         .setup(move |app| {
             let handle = app.handle().clone();
+            // Managed first, so the worker's very first state can tell it which headset Windows plays through.
+            let (headset, inbox) = crate::headset::HeadsetHandle::channel();
+            app.manage(headset);
             let worker = worker::spawn(
                 crate::win::WasapiBackend::new,
                 || Box::new(crate::win::WasapiEngine::new()) as Box<dyn crate::engine::AudioEngine>,
@@ -50,19 +53,19 @@ pub fn run() {
                     tracing::warn!("companion control channel unavailable: {e}");
                 }
             });
-            let (headset, inbox) = crate::headset::HeadsetHandle::channel();
-            app.manage(headset);
             let headset_sink = sink::HeadsetEvents { app: handle.clone() };
             let demo = std::env::var_os("RESONANCE_DEMO_HEADSET").is_some();
             tauri::async_runtime::spawn(async move {
-                match crate::headset::LibConnector::open(paths::data_dir().join("openscq30.sqlite"), demo).await {
-                    Ok(connector) => crate::headset::run(std::sync::Arc::new(connector), inbox, headset_sink).await,
-                    Err(e) => {
-                        tracing::error!("headphone support unavailable: {e}");
-                        use crate::headset::{model::{Connection, HeadsetState}, HeadsetSink};
-                        headset_sink.state(&HeadsetState::with_connection(Connection::NotFound));
-                    }
+                use crate::headset::{device::HeadsetConnector, model::HeadsetModel, sony::SonyConnector, AnyHeadset, LibConnector};
+                let mut connectors: Vec<(HeadsetModel, std::sync::Arc<dyn HeadsetConnector>)> = Vec::new();
+                if !demo {
+                    connectors.push((HeadsetModel::Wh1000xm6, std::sync::Arc::new(SonyConnector)));
                 }
+                match LibConnector::open(paths::data_dir().join("openscq30.sqlite"), demo).await {
+                    Ok(c) => connectors.push((HeadsetModel::SpaceOne, std::sync::Arc::new(c))),
+                    Err(e) => tracing::error!("Space One support unavailable: {e}"),
+                }
+                crate::headset::run(std::sync::Arc::new(AnyHeadset(connectors)), inbox, headset_sink).await;
             });
             tray::create(&handle)?;
             // Keep Start with Windows pointing at this installed copy, off the main thread so the window

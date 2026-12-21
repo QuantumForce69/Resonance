@@ -110,19 +110,25 @@ pub async fn apply_profile(
     headset: State<'_, HeadsetHandle>,
     id: String,
 ) -> Result<()> {
-    let part = worker.state().await?.profiles.into_iter().find(|p| p.id == id).and_then(|p| p.parts.headphones);
+    let parts = worker.state().await?.profiles.into_iter().find(|p| p.id == id).map(|p| p.parts.headphones).unwrap_or_default();
     worker.command(Command::ApplyProfile { id }).await?;
-    if let Some(part) = part {
-        let connected = headset.state().await.is_ok_and(|s| s.connection == Connection::Connected);
-        if !connected {
-            push_notice(&app, AudioError::Unavailable("The Space One isn't connected, so its profile settings weren't applied".into()));
-            return Ok(());
-        }
-        for cmd in part.commands() {
-            if let Err(e) = headset.command(cmd).await {
-                push_notice(&app, e);
-                break;
-            }
+    if parts.is_empty() {
+        return Ok(());
+    }
+    let connected = headset.state().await.ok().filter(|s| s.connection == Connection::Connected).and_then(|s| s.model);
+    let Some(model) = connected else {
+        push_notice(&app, AudioError::Unavailable("The headphones aren't connected, so their profile settings weren't applied".into()));
+        return Ok(());
+    };
+    let Some(part) = parts.into_iter().find(|p| p.model == model) else {
+        let message = format!("This profile has no {} settings. To add them, set up the headphones and choose Update", model.label());
+        push_notice(&app, AudioError::Unavailable(message));
+        return Ok(());
+    };
+    for cmd in part.commands() {
+        if let Err(e) = headset.command(cmd).await {
+            push_notice(&app, e);
+            break;
         }
     }
     Ok(())

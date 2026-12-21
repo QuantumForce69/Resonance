@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::{engine::ProcessingSettings, headset::part::HeadsetPart};
 
@@ -38,8 +38,25 @@ pub struct ProcessingPart {
 pub struct ProfileParts {
     pub apps: Option<BTreeMap<String, AppSnapshot>>,
     pub processing: Option<ProcessingPart>,
-    pub headphones: Option<HeadsetPart>,
+    /// At most one per headset model. Empty means the profile leaves headphones alone.
+    #[serde(deserialize_with = "headset_parts")]
+    pub headphones: Vec<HeadsetPart>,
     pub default_output: Option<String>,
+}
+
+/// Profiles saved before 0.4 hold a single headset, or null.
+fn headset_parts<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<HeadsetPart>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Saved {
+        Many(Vec<HeadsetPart>),
+        One(Box<HeadsetPart>),
+    }
+    Ok(match Option::<Saved>::deserialize(d)? {
+        None => Vec::new(),
+        Some(Saved::Many(parts)) => parts,
+        Some(Saved::One(part)) => vec![*part],
+    })
 }
 
 /// Which parts to capture when saving.
@@ -64,7 +81,7 @@ impl ProfileParts {
         PartChoice {
             apps: self.apps.is_some(),
             processing: self.processing.is_some(),
-            headphones: self.headphones.is_some(),
+            headphones: !self.headphones.is_empty(),
             default_output: self.default_output.is_some(),
         }
     }
@@ -87,6 +104,7 @@ pub fn next_id(profiles: &[Profile]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::headset::model::{AmbientMode, HeadsetModel};
 
     fn profile(id: &str) -> Profile {
         Profile { id: id.into(), name: id.into(), parts: ProfileParts::default() }
@@ -107,6 +125,19 @@ mod tests {
     }
 
     #[test]
+    fn older_profiles_keep_their_headphone_settings() {
+        let parse = |json: &str| serde_json::from_str::<ProfileParts>(json).unwrap().headphones;
+        assert_eq!(parse(r#"{"headphones":null}"#), vec![]);
+        assert_eq!(parse("{}"), vec![]);
+        let saved = parse(r#"{"headphones":{"ambientMode":"normal","manualNc":4}}"#);
+        assert_eq!(saved, vec![HeadsetPart { ambient_mode: Some(AmbientMode::Normal), manual_nc: Some(4), ..Default::default() }]);
+        assert_eq!(saved[0].model, HeadsetModel::SpaceOne);
+        let both = vec![saved[0].clone(), HeadsetPart { model: HeadsetModel::Wh1000xm6, ambient_level: Some(9), ..Default::default() }];
+        let json = serde_json::to_string(&ProfileParts { headphones: both.clone(), ..Default::default() }).unwrap();
+        assert_eq!(parse(&json), both);
+    }
+
+    #[test]
     fn serializes_camel_case_with_tagged_outputs() {
         let mut apps = BTreeMap::new();
         apps.insert("spotify.exe".to_string(), AppSnapshot { volume: 0.5, muted: false, output: AppOutput::Device("out2".into()) });
@@ -117,7 +148,7 @@ mod tests {
         assert_eq!(v["parts"]["apps"]["spotify.exe"]["output"]["id"], "out2");
         assert_eq!(v["parts"]["apps"]["game.exe"]["output"]["kind"], "unknown");
         assert_eq!(v["parts"]["defaultOutput"], "out1");
-        assert!(v["parts"]["headphones"].is_null());
+        assert_eq!(v["parts"]["headphones"], serde_json::json!([]));
         let back: Profile = serde_json::from_value(v).unwrap();
         assert_eq!(back, p);
     }
