@@ -125,6 +125,6 @@ src-tauri/src/headset/
 ## Testing
 
 - Unit tests run against the simulated XM6, which answers with the bytes read from the real one.
-- `tests/headset_hw.rs` steps through every mode on the real headphones and restores the starting settings. Button presses
+- `tests/xm6_hw.rs` steps through every mode on the real headphones and restores the starting settings. Button presses
   and power-off are separate tests. These run **before** any UI work, because they settle what's still unproven.
 - The manual checklist gets a WH-1000XM6 section, and the Space One section is run again.

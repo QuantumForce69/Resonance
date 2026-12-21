@@ -31,10 +31,10 @@ use openscq30_lib::{connection::ConnectionStatus, settings::Value};
 use tokio::sync::{mpsc, watch};
 
 use super::{
-    device::{Found, HeadsetConnector, HeadsetDevice},
+    device::{HeadsetConnector, HeadsetDevice},
     manager::HeadsetSink,
-    mapping::SettingSource,
-    model::HeadsetState,
+    mapping::{command_values, read_state, SettingSource},
+    model::{HeadsetCommand, HeadsetModel, HeadsetState},
 };
 
 pub struct FakeDevice {
@@ -66,6 +66,10 @@ impl SettingSource for FakeDevice {
 
 #[async_trait]
 impl HeadsetDevice for FakeDevice {
+    fn state(&self) -> HeadsetState {
+        read_state(self, "soundcore Space One")
+    }
+
     fn watch_for_changes(&self) -> watch::Receiver<()> {
         self.changes.subscribe()
     }
@@ -74,10 +78,15 @@ impl HeadsetDevice for FakeDevice {
         self.status.subscribe()
     }
 
-    async fn set_setting_values(&self, values: Vec<(SettingId, Value)>) -> Result<(), String> {
+    async fn execute(&self, cmd: &HeadsetCommand) -> crate::error::Result<()> {
         if self.hang.load(std::sync::atomic::Ordering::SeqCst) {
             std::future::pending::<()>().await;
         }
+        // A real Space One can't do this; accepting it lets the manager's handling be tested.
+        if *cmd == HeadsetCommand::PowerOff {
+            return Ok(());
+        }
+        let values = command_values(cmd, &self.state())?;
         {
             let mut settings = self.settings.lock().unwrap();
             for (id, value) in &values {
@@ -107,10 +116,10 @@ impl FakeConnector {
 
 #[async_trait]
 impl HeadsetConnector for FakeConnector {
-    async fn connect(&self) -> Result<Option<Found>, String> {
+    async fn connect(&self, _output: Option<HeadsetModel>) -> Result<Option<Arc<dyn HeadsetDevice>>, String> {
         *self.calls.lock().unwrap() += 1;
         let next = self.results.lock().unwrap().pop_front().unwrap_or(Ok(None));
-        next.map(|o| o.map(|d| Found { name: "soundcore Space One".into(), device: d }))
+        next.map(|o| o.map(|d| d as Arc<dyn HeadsetDevice>))
     }
 }
 

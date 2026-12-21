@@ -1,22 +1,19 @@
 use std::{sync::Arc, time::Duration};
 
-use openscq30_lib::{
-    connection::ConnectionStatus,
-    settings::{SettingId, Value},
-};
+use openscq30_lib::connection::ConnectionStatus;
 use tokio::{
     sync::{mpsc, oneshot},
     time::Instant,
 };
 
 use super::{
-    device::{Found, HeadsetConnector, HeadsetDevice},
-    mapping::{command_values, read_state},
-    model::{Connection, HeadsetCommand, HeadsetState},
+    device::{HeadsetConnector, HeadsetDevice},
+    model::{unsupported, Connection, HeadsetCommand, HeadsetModel, HeadsetState},
 };
 use crate::error::{AudioError, Result};
 
-pub const EQ_COALESCE: Duration = Duration::from_millis(100);
+/// How long slider moves are gathered before the newest one is sent.
+pub const SLIDER_COALESCE: Duration = Duration::from_millis(100);
 /// A write that takes longer than this means the Bluetooth control link has gone stale.
 pub const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -63,6 +60,7 @@ pub trait HeadsetSink: Send + Sync + 'static {
 enum Msg {
     Command(HeadsetCommand, oneshot::Sender<Result<()>>),
     Get(oneshot::Sender<HeadsetState>),
+    Output(Option<HeadsetModel>),
 }
 
 pub struct Inbox(mpsc::UnboundedReceiver<Msg>);
@@ -77,7 +75,7 @@ fn stopped() -> AudioError {
 }
 
 fn not_connected() -> AudioError {
-    AudioError::Unavailable("Space One isn't connected".into())
+    AudioError::Unavailable("The headphones aren't connected".into())
 }
 
 impl HeadsetHandle {
@@ -97,41 +95,78 @@ impl HeadsetHandle {
         self.tx.send(Msg::Get(tx)).map_err(|_| stopped())?;
         rx.await.map_err(|_| stopped())
     }
+
+    /// Tells the manager which supported headset Windows now plays through, if any.
+    pub fn set_output(&self, model: Option<HeadsetModel>) {
+        let _ = self.tx.send(Msg::Output(model));
+    }
 }
 
-/// Writes to the headset with the stale-link time limit. `None` means it timed out.
-async fn write(device: &dyn HeadsetDevice, values: Vec<(SettingId, Value)>) -> Option<std::result::Result<(), String>> {
-    tokio::time::timeout(WRITE_TIMEOUT, device.set_setting_values(values)).await.ok()
+/// Runs a command with the stale-link time limit. `None` means it timed out.
+async fn write(device: &dyn HeadsetDevice, cmd: &HeadsetCommand) -> Option<Result<()>> {
+    tokio::time::timeout(WRITE_TIMEOUT, device.execute(cmd)).await.ok()
+}
+
+/// Commands from sliders, which arrive faster than the headphones can take them.
+fn from_slider(cmd: &HeadsetCommand) -> bool {
+    matches!(cmd, HeadsetCommand::SetEqBands { .. } | HeadsetCommand::SetAmbientLevel { .. })
+}
+
+/// Checks a slider command and shows it in `state` right away, so further edits start from it rather than from
+/// the device's last reported values.
+fn preview(cmd: HeadsetCommand, state: &mut HeadsetState) -> Result<HeadsetCommand> {
+    Ok(match cmd {
+        HeadsetCommand::SetEqBands { values } => {
+            let eq = state.eq.as_mut().ok_or_else(unsupported)?;
+            eq.values = eq.fit(&values)?;
+            eq.preset = None;
+            HeadsetCommand::SetEqBands { values: eq.values.clone() }
+        }
+        HeadsetCommand::SetAmbientLevel { level } => {
+            let ambient = state.ambient.as_mut().ok_or_else(unsupported)?;
+            ambient.level = level.clamp(1, ambient.max_level);
+            HeadsetCommand::SetAmbientLevel { level: ambient.level }
+        }
+        other => other,
+    })
 }
 
 enum Exit {
     Shutdown,
     Disconnected,
     Retry,
+    PoweredOff,
 }
 
 /// Runs forever: connect, mirror the device while connected, back off and retry when not.
 pub async fn run(connector: Arc<dyn HeadsetConnector>, mut inbox: Inbox, sink: impl HeadsetSink) {
     let mut backoff = Backoff::new();
+    let mut output = None;
+    // Set by "Power off" until the next connection, so it doesn't look like a lost connection.
+    let mut switched_off = false;
     loop {
-        let mut state = HeadsetState::with_connection(Connection::Connecting);
+        let mut state = HeadsetState::with_connection(if switched_off { Connection::SwitchedOff } else { Connection::Connecting });
         sink.state(&state);
         let mut not_found = false;
-        match connector.connect().await {
-            Ok(Some(found)) => {
+        match connector.connect(output).await {
+            Ok(Some(device)) => {
                 backoff.reset();
-                match connected(&found, &mut inbox, &sink, &mut state).await {
+                switched_off = false;
+                match connected(device.as_ref(), &mut inbox, &sink, &mut state, &mut output).await {
                     Exit::Shutdown => return,
                     Exit::Retry => continue,
-                    Exit::Disconnected => tracing::info!("Space One disconnected"),
+                    Exit::PoweredOff => switched_off = true,
+                    Exit::Disconnected => tracing::info!("headphones disconnected"),
                 }
             }
             Ok(None) => not_found = true,
-            Err(e) => tracing::warn!("couldn't connect to the Space One: {e}"),
+            Err(e) => tracing::warn!("couldn't connect to the headphones: {e}"),
         }
 
         let delay = backoff.next_delay();
-        state = HeadsetState::with_connection(if not_found {
+        state = HeadsetState::with_connection(if switched_off {
+            Connection::SwitchedOff
+        } else if not_found {
             Connection::NotFound
         } else {
             Connection::Disconnected { retry_in_secs: delay }
@@ -146,8 +181,16 @@ pub async fn run(connector: Arc<dyn HeadsetConnector>, mut inbox: Inbox, sink: i
                 msg = inbox.0.recv() => match msg {
                     None => return,
                     Some(Msg::Get(reply)) => { let _ = reply.send(state.clone()); }
+                    Some(Msg::Output(new)) => {
+                        // Windows just switched to a headset, so it has probably only now been turned on.
+                        if std::mem::replace(&mut output, new) != new && new.is_some() {
+                            backoff.reset();
+                            break;
+                        }
+                    }
                     Some(Msg::Command(HeadsetCommand::Retry, reply)) => {
                         backoff.reset();
+                        switched_off = false;
                         let _ = reply.send(Ok(()));
                         break;
                     }
@@ -158,20 +201,26 @@ pub async fn run(connector: Arc<dyn HeadsetConnector>, mut inbox: Inbox, sink: i
     }
 }
 
-async fn connected(found: &Found, inbox: &mut Inbox, sink: &impl HeadsetSink, state: &mut HeadsetState) -> Exit {
-    let device = &found.device;
+async fn connected(
+    device: &dyn HeadsetDevice,
+    inbox: &mut Inbox,
+    sink: &impl HeadsetSink,
+    state: &mut HeadsetState,
+    output: &mut Option<HeadsetModel>,
+) -> Exit {
     let mut changes = device.watch_for_changes();
     let mut status = device.connection_status();
     if *status.borrow() == ConnectionStatus::Disconnected {
         return Exit::Disconnected;
     }
     let publish = |state: &mut HeadsetState| {
-        *state = read_state(device.as_ref(), &found.name);
+        *state = device.state();
         sink.state(state);
     };
     publish(state);
 
-    let mut pending_eq: Option<Vec<i16>> = None;
+    // The newest slider position. One slot is enough: no headset has both sliders.
+    let mut pending: Option<HeadsetCommand> = None;
     let flush = tokio::time::sleep(Duration::ZERO);
     tokio::pin!(flush);
 
@@ -188,13 +237,13 @@ async fn connected(found: &Found, inbox: &mut Inbox, sink: &impl HeadsetSink, st
                     return Exit::Disconnected;
                 }
             }
-            () = &mut flush, if pending_eq.is_some() => {
-                let values = pending_eq.take().unwrap_or_default();
-                match write(device.as_ref(), vec![(SettingId::VolumeAdjustments, Value::I16Vec(values))]).await {
+            () = &mut flush, if pending.is_some() => {
+                let Some(cmd) = pending.take() else { continue };
+                match write(device, &cmd).await {
                     Some(Ok(())) => {}
-                    Some(Err(e)) => tracing::warn!("couldn't apply EQ: {e}"),
+                    Some(Err(e)) => tracing::warn!("couldn't apply {cmd:?}: {e}"),
                     None => {
-                        tracing::warn!("EQ write timed out; reconnecting");
+                        tracing::warn!("{cmd:?} timed out; reconnecting");
                         return Exit::Disconnected;
                     }
                 }
@@ -203,46 +252,44 @@ async fn connected(found: &Found, inbox: &mut Inbox, sink: &impl HeadsetSink, st
             msg = inbox.0.recv() => match msg {
                 None => return Exit::Shutdown,
                 Some(Msg::Get(reply)) => { let _ = reply.send(state.clone()); }
+                Some(Msg::Output(new)) => {
+                    // Only a real change counts, or a stand-in for an absent headset would reconnect forever.
+                    if std::mem::replace(output, new) != new && new.is_some() && new != state.model {
+                        return Exit::Retry;
+                    }
+                }
                 Some(Msg::Command(HeadsetCommand::Retry, reply)) => {
                     let _ = reply.send(Ok(()));
                     return Exit::Retry;
                 }
-                Some(Msg::Command(cmd, reply)) => match command_values(&cmd, state) {
+                Some(Msg::Command(cmd, reply)) if from_slider(&cmd) => match preview(cmd, state) {
                     Err(e) => { let _ = reply.send(Err(e)); }
-                    Ok(mut values) => {
-                        if matches!(cmd, HeadsetCommand::SetEqBands { .. }) {
-                            // command_values returns exactly one VolumeAdjustments write for this command.
-                            let Some((_, Value::I16Vec(bands))) = values.pop() else { unreachable!() };
-                            if pending_eq.is_none() {
-                                flush.as_mut().reset(Instant::now() + EQ_COALESCE);
-                            }
-                            // Show the pending curve now, so edits to other bands within the coalescing
-                            // window start from it rather than from the device's last reported values.
-                            if let Some(eq) = state.eq.as_mut() {
-                                eq.values = bands.clone();
-                                eq.preset = None;
-                            }
-                            pending_eq = Some(bands);
-                            sink.state(state);
-                            let _ = reply.send(Ok(()));
-                        } else {
-                            tracing::info!("headset command {cmd:?}");
-                            match write(device.as_ref(), values).await {
-                                Some(result) => {
-                                    let _ = reply.send(result.map_err(|e| {
-                                        AudioError::Unavailable(format!("Couldn't change the headphones: {e}"))
-                                    }));
-                                    publish(state);
-                                }
-                                None => {
-                                    tracing::warn!("headset command {cmd:?} timed out; reconnecting");
-                                    let _ = reply.send(Err(no_response()));
-                                    return Exit::Disconnected;
-                                }
-                            }
+                    Ok(cmd) => {
+                        if pending.replace(cmd).is_none() {
+                            flush.as_mut().reset(Instant::now() + SLIDER_COALESCE);
                         }
+                        sink.state(state);
+                        let _ = reply.send(Ok(()));
                     }
                 },
+                Some(Msg::Command(cmd, reply)) => {
+                    tracing::info!("headset command {cmd:?}");
+                    match write(device, &cmd).await {
+                        Some(result) => {
+                            let off = result.is_ok() && cmd == HeadsetCommand::PowerOff;
+                            let _ = reply.send(result);
+                            if off {
+                                return Exit::PoweredOff;
+                            }
+                            publish(state);
+                        }
+                        None => {
+                            tracing::warn!("headset command {cmd:?} timed out; reconnecting");
+                            let _ = reply.send(Err(no_response()));
+                            return Exit::Disconnected;
+                        }
+                    }
+                }
             },
         }
     }
@@ -251,6 +298,8 @@ async fn connected(found: &Found, inbox: &mut Inbox, sink: &impl HeadsetSink, st
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
+
+    use openscq30_lib::settings::{SettingId, Value};
 
     use super::*;
     use crate::headset::{
@@ -387,5 +436,56 @@ mod tests {
         device.hang.store(true, std::sync::atomic::Ordering::SeqCst);
         handle.command(HeadsetCommand::SetEqBands { values: vec![5; 8] }).await.unwrap();
         next_matching(&mut rx, |s| matches!(s.connection, Connection::Disconnected { .. })).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn powering_off_shows_switched_off_until_they_return() {
+        let on = || Ok(Some(FakeDevice::new()));
+        let (handle, mut rx) = start(FakeConnector::new(vec![on(), Err("gone".into()), Ok(None), on()]));
+        next_matching(&mut rx, |s| s.connection == Connection::Connected).await;
+        handle.command(HeadsetCommand::PowerOff).await.unwrap();
+        next_matching(&mut rx, |s| s.connection == Connection::SwitchedOff).await;
+        loop {
+            let s = next_matching(&mut rx, |_| true).await;
+            if s.connection == Connection::Connected {
+                break;
+            }
+            assert_eq!(s.connection, Connection::SwitchedOff);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn follows_windows_to_another_headset() {
+        let connector = FakeConnector::new(vec![Ok(Some(FakeDevice::new())), Ok(Some(FakeDevice::new()))]);
+        let (handle, mut rx) = start(connector.clone());
+        next_matching(&mut rx, |s| s.connection == Connection::Connected).await;
+        handle.set_output(Some(HeadsetModel::SpaceOne)); // already the connected one
+        handle.set_output(None); // speakers: keep controlling the headset
+        assert_eq!(handle.state().await.unwrap().connection, Connection::Connected);
+        assert_eq!(*connector.calls.lock().unwrap(), 1);
+        handle.set_output(Some(HeadsetModel::Wh1000xm6));
+        next_matching(&mut rx, |s| s.connection == Connection::Connecting).await;
+        next_matching(&mut rx, |s| s.connection == Connection::Connected).await;
+        handle.set_output(Some(HeadsetModel::Wh1000xm6)); // repeated: the fake is still a Space One
+        assert_eq!(handle.state().await.unwrap().connection, Connection::Connected);
+        assert_eq!(*connector.calls.lock().unwrap(), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_headset_becoming_the_output_reconnects_at_once() {
+        let (handle, mut rx) = start(FakeConnector::new(vec![Ok(None), Ok(Some(FakeDevice::new()))]));
+        next_matching(&mut rx, |s| s.connection == Connection::NotFound).await;
+        let before = Instant::now();
+        handle.set_output(Some(HeadsetModel::SpaceOne));
+        next_matching(&mut rx, |s| s.connection == Connection::Connected).await;
+        assert!(before.elapsed() < Duration::from_secs(1));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_ambient_level_needs_a_headset_that_has_one() {
+        let (handle, mut rx) = start(FakeConnector::new(vec![Ok(Some(FakeDevice::new()))]));
+        next_matching(&mut rx, |s| s.connection == Connection::Connected).await;
+        let err = handle.command(HeadsetCommand::SetAmbientLevel { level: 5 }).await.unwrap_err();
+        assert_eq!(err.code(), "invalid");
     }
 }

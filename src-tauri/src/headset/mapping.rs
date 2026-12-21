@@ -74,6 +74,7 @@ fn read_eq(src: &dyn SettingSource) -> Option<Eq> {
 /// Builds the UI state for a connected headset from its current settings.
 pub fn read_state(src: &dyn SettingSource, name: &str) -> HeadsetState {
     let mut s = HeadsetState::with_connection(Connection::Connected);
+    s.model = Some(HeadsetModel::SpaceOne);
     s.name = Some(name.to_string());
     s.ambient_mode = select(src, SettingId::AmbientSoundMode).and_then(|v| AmbientMode::from_lib(&v));
     s.nc_mode = select(src, SettingId::NoiseCancelingMode).and_then(|v| NcMode::from_lib(&v));
@@ -115,13 +116,12 @@ pub fn command_values(cmd: &HeadsetCommand, state: &HeadsetState) -> Result<Vec<
             vec![(SettingId::PresetEqualizerProfile, Value::String(Cow::Owned(preset.clone())))]
         }
         HeadsetCommand::SetEqBands { values } => {
-            let eq = eq_of(state)?;
-            if values.len() != eq.band_hz.len() {
-                return Err(AudioError::Invalid(format!("Expected {} EQ bands, got {}", eq.band_hz.len(), values.len())));
-            }
-            let clamped = values.iter().map(|v| (*v).clamp(eq.min, eq.max)).collect();
-            vec![(SettingId::VolumeAdjustments, Value::I16Vec(clamped))]
+            vec![(SettingId::VolumeAdjustments, Value::I16Vec(eq_of(state)?.fit(values)?))]
         }
+        HeadsetCommand::SetAmbientLevel { .. }
+        | HeadsetCommand::SetAutoAmbient { .. }
+        | HeadsetCommand::SetFocusOnVoice { .. }
+        | HeadsetCommand::PowerOff => return Err(unsupported()),
         HeadsetCommand::Retry => Vec::new(),
     })
 }

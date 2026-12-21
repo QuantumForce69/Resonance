@@ -1,11 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-use super::model::{AmbientMode, Connection, HeadsetCommand, HeadsetState, NcMode};
+use super::model::{AmbientMode, Connection, HeadsetCommand, HeadsetModel, HeadsetState, NcMode};
 
-/// The Space One settings a profile restores.
+/// One headset's settings in a profile. Settings that model doesn't have are `None`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct HeadsetPart {
+    pub model: HeadsetModel,
     pub ambient_mode: Option<AmbientMode>,
     pub nc_mode: Option<NcMode>,
     pub manual_nc: Option<u8>,
@@ -14,6 +15,9 @@ pub struct HeadsetPart {
     /// An EQ preset id; `None` with `eq_bands` set means a custom curve.
     pub eq_preset: Option<String>,
     pub eq_bands: Option<Vec<i16>>,
+    pub ambient_level: Option<u8>,
+    pub auto_ambient: Option<bool>,
+    pub focus_on_voice: Option<bool>,
 }
 
 impl HeadsetPart {
@@ -23,6 +27,7 @@ impl HeadsetPart {
             return None;
         }
         Some(Self {
+            model: s.model?,
             ambient_mode: s.ambient_mode,
             nc_mode: s.nc_mode,
             manual_nc: s.manual_nc,
@@ -30,6 +35,9 @@ impl HeadsetPart {
             wind_noise: s.wind_noise,
             eq_preset: s.eq.as_ref().and_then(|e| e.preset.clone()),
             eq_bands: s.eq.as_ref().filter(|e| e.preset.is_none()).map(|e| e.values.clone()),
+            ambient_level: s.ambient.as_ref().map(|a| a.level),
+            auto_ambient: s.ambient.as_ref().map(|a| a.auto_level),
+            focus_on_voice: s.ambient.as_ref().map(|a| a.focus_on_voice),
         })
     }
 
@@ -51,6 +59,15 @@ impl HeadsetPart {
             (None, Some(values)) => out.push(HeadsetCommand::SetEqBands { values: values.clone() }),
             (None, None) => {}
         }
+        if let Some(level) = self.ambient_level {
+            out.push(HeadsetCommand::SetAmbientLevel { level });
+        }
+        if let Some(enabled) = self.auto_ambient {
+            out.push(HeadsetCommand::SetAutoAmbient { enabled });
+        }
+        if let Some(enabled) = self.focus_on_voice {
+            out.push(HeadsetCommand::SetFocusOnVoice { enabled });
+        }
         if let Some(mode) = self.nc_mode {
             out.push(HeadsetCommand::SetNcMode { mode });
         }
@@ -64,10 +81,11 @@ impl HeadsetPart {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::headset::model::{Eq, EqPreset};
+    use crate::headset::model::{AmbientSound, Eq, EqPreset};
 
     fn connected() -> HeadsetState {
         let mut s = HeadsetState::with_connection(Connection::Connected);
+        s.model = Some(HeadsetModel::SpaceOne);
         s.ambient_mode = Some(AmbientMode::NoiseCanceling);
         s.nc_mode = Some(NcMode::Manual);
         s.manual_nc = Some(4);
@@ -117,5 +135,30 @@ mod tests {
             ]
         );
         assert!(HeadsetPart::default().commands().is_empty());
+    }
+
+    #[test]
+    fn captures_and_restores_the_xm6() {
+        let mut s = HeadsetState::with_connection(Connection::Connected);
+        s.model = Some(HeadsetModel::Wh1000xm6);
+        s.ambient_mode = Some(AmbientMode::Transparency);
+        s.ambient = Some(AmbientSound { level: 7, max_level: 20, auto_level: false, focus_on_voice: true });
+        let part = HeadsetPart::from_state(&s).unwrap();
+        assert_eq!(part.model, HeadsetModel::Wh1000xm6);
+        assert_eq!(
+            part.commands(),
+            vec![
+                HeadsetCommand::SetAmbientLevel { level: 7 },
+                HeadsetCommand::SetAutoAmbient { enabled: false },
+                HeadsetCommand::SetFocusOnVoice { enabled: true },
+                HeadsetCommand::SetAmbientMode { mode: AmbientMode::Transparency },
+            ]
+        );
+    }
+
+    #[test]
+    fn parts_saved_before_the_xm6_belong_to_the_space_one() {
+        let part: HeadsetPart = serde_json::from_str(r#"{"ambientMode":"transparency","transparency":3}"#).unwrap();
+        assert_eq!((part.model, part.transparency), (HeadsetModel::SpaceOne, Some(3)));
     }
 }
