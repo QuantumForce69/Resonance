@@ -44,7 +44,7 @@ pub fn update_metering(app: &AppHandle) {
 
 /// The window `label`, creating it from its `tauri.conf.json` entry if it isn't open. Windows are closed
 /// (not hidden) when they leave the screen, so a Resonance sitting in the tray keeps no web engine loaded.
-fn open_window(app: &AppHandle, label: &str) -> Option<WebviewWindow> {
+pub fn open_window(app: &AppHandle, label: &str) -> Option<WebviewWindow> {
     if let Some(w) = app.get_webview_window(label) {
         return Some(w);
     }

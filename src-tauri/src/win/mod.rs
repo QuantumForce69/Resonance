@@ -1,5 +1,6 @@
 mod backend;
 pub mod boost;
+pub mod chime;
 mod com;
 mod endpoints;
 mod engine;

@@ -3,7 +3,7 @@ use std::{collections::HashMap, sync::Mutex};
 use tauri::{AppHandle, State};
 
 use super::{
-    hotkeys,
+    alert, hotkeys,
     sink::{push_notice, Notices},
     wnd,
 };
@@ -154,4 +154,15 @@ pub fn set_autostart(enabled: bool) -> Result<()> {
 #[tauri::command]
 pub async fn restart_audio(worker: State<'_, WorkerHandle>) -> Result<()> {
     worker.command(Command::RestartAudio).await
+}
+
+/// What the low battery popup should show.
+#[tauri::command]
+pub fn get_battery_alert(alerts: State<'_, alert::BatteryAlerts>) -> Option<alert::AlertView> {
+    alerts.view()
+}
+
+#[tauri::command]
+pub fn test_battery_alert(app: AppHandle) {
+    alert::test(&app);
 }

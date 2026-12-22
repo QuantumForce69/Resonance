@@ -42,6 +42,24 @@
         "alwaysOnTop": true,
         "windowEffects": { "effects": ["acrylic"] },
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu"
+      },
+      {
+        "label": "alert",
+        "create": false,
+        "title": "Resonance alert",
+        "url": "index.html?view=alert",
+        "width": 340,
+        "height": 120,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "visible": false,
+        "resizable": false,
+        "focus": false,
+        "focusable": false,
+        "skipTaskbar": true,
+        "alwaysOnTop": true,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu"
       }
     ],
     "security": { "csp": null }
