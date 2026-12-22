@@ -147,6 +147,29 @@ pub enum Theme {
     Dark,
 }
 
+/// The low battery popup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BatteryAlert {
+    pub enabled: bool,
+    /// Alert at this battery percentage; use `level()`.
+    pub percent: u8,
+    pub chime: bool,
+}
+
+impl BatteryAlert {
+    /// The chosen percentage, kept within what the slider offers.
+    pub fn level(&self) -> u8 {
+        self.percent.clamp(5, 50)
+    }
+}
+
+impl Default for BatteryAlert {
+    fn default() -> Self {
+        Self { enabled: false, percent: 20, chime: false }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UiSettings {
@@ -156,6 +179,7 @@ pub struct UiSettings {
     pub onboarded: bool,
     /// Restart audio automatically when a device Resonance was using comes back after disconnecting.
     pub auto_restart_audio: bool,
+    pub battery_alert: BatteryAlert,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize)]
