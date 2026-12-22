@@ -2,6 +2,7 @@ import { useState } from "react";
 import { openVbCable } from "../lib/api";
 import { defaultMic, finishOnboarding, inputs, run, setProcessing } from "../lib/store";
 import type { UiState } from "../lib/types";
+import { DevicePicker } from "../components/DevicePicker";
 import { StartWithWindows } from "../components/StartWithWindows";
 import { Banner, Field, Logo, Toggle } from "../components/ui";
 
@@ -35,14 +36,13 @@ export function Onboarding({ state }: { state: UiState }) {
 
         {step === 0 && (
           <Field label="Your microphone" hint="The mic apps and calls hear" htmlFor="welcome-mic">
-            <select id="welcome-mic" className="field-select" value={mic?.id ?? ""} onChange={(e) => e.currentTarget.value && chooseMic(e.currentTarget.value)}>
-              {!mic && <option value="">Choose a microphone</option>}
-              {inputs(state).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
+            <DevicePicker
+              id="welcome-mic"
+              devices={inputs(state)}
+              value={mic?.id ?? null}
+              empty={mic ? undefined : "Choose a microphone"}
+              onChange={(id) => id && chooseMic(id)}
+            />
           </Field>
         )}
 

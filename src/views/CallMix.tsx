@@ -3,7 +3,7 @@ import { setAppSend, setProcessing } from "../lib/store";
 import type { CallSettings, UiState } from "../lib/types";
 import { AppIcon } from "../components/AppIcon";
 import { Knob } from "../components/Knob";
-import { Slider } from "../components/Slider";
+import { LabelledSlider } from "../components/LabelledSlider";
 import { Banner, Toggle } from "../components/ui";
 
 /** Processing's Call mix module: level of sent apps, ducking, and the apps currently sent. */
@@ -30,11 +30,7 @@ export function CallMix({ state }: { state: UiState }) {
       </div>
       <div className="flex flex-wrap items-center gap-6">
         <div className="max-w-[420px] min-w-[220px] flex-1">
-          <div className="mb-1.5 flex items-baseline justify-between">
-            <span className="text-[13px] text-fog">Apps in call</span>
-            <span className="num text-[14px]">{pct(call.master)}</span>
-          </div>
-          <Slider value={call.master} label="Apps in call" valueText={pct} onChange={(master) => save({ master })} />
+          <LabelledSlider label="Apps in call" text={pct(call.master)} value={call.master} valueText={pct} onChange={(master) => save({ master })} />
         </div>
         <div className="flex items-center gap-3">
           <Toggle checked={call.duck} onChange={(duck) => save({ duck })} label="Duck apps while I talk" />

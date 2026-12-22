@@ -3,12 +3,13 @@ import { defaultMic, run, saveMicConfig, toggleMicMute } from "../lib/store";
 import type { UiState } from "../lib/types";
 import { BoostKnob } from "../components/BoostKnob";
 import { DbScale } from "../components/DbScale";
+import { DevicePicker } from "../components/DevicePicker";
 import { HotkeyRecorder } from "../components/HotkeyRecorder";
+import { LabelledSlider } from "../components/LabelledSlider";
 import { Meter } from "../components/Meter";
 import { ModeSwitch } from "../components/ModeSwitch";
-import { Slider } from "../components/Slider";
 import { Banner, Field, Panel, ViewHeader } from "../components/ui";
-import { isProcessed } from "../lib/processing";
+import { isProcessed, pct } from "../lib/processing";
 import { ProcessingPanel } from "./ProcessingPanel";
 
 export function MicView({ state }: { state: UiState }) {
@@ -62,11 +63,12 @@ export function MicView({ state }: { state: UiState }) {
 
           <div className="flex items-center gap-6 border-t border-groove pt-6">
             <div className="min-w-0 flex-1">
-              <div className="mb-1.5 flex items-baseline justify-between">
-                <span className="text-[13px] text-fog">Input level</span>
-                <span className="num text-[14px]">{Math.round(mic.volume * 100)}%</span>
-              </div>
-              <Slider value={mic.volume} label="Input level" onChange={(v) => run({ type: "setDeviceVolume", id: mic.id, volume: v })} />
+              <LabelledSlider
+                label="Input level"
+                text={pct(mic.volume)}
+                value={mic.volume}
+                onChange={(volume) => run({ type: "setDeviceVolume", id: mic.id, volume })}
+              />
             </div>
             {mic.boost && <BoostKnob mic={mic} />}
           </div>
@@ -74,28 +76,16 @@ export function MicView({ state }: { state: UiState }) {
 
         <Panel className="min-w-0 flex-[2_1_380px] px-6 py-1.5">
           <Field label="Default microphone" hint="What apps hear when they use the default mic" htmlFor="mic-default">
-            <select id="mic-default" className="field-select" value={mic.id} onChange={(e) => run({ type: "setDefaultDevice", id: e.currentTarget.value, role: "console" })}>
-              {all.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
+            <DevicePicker id="mic-default" devices={all} value={mic.id} onChange={(id) => id && run({ type: "setDefaultDevice", id, role: "console" })} />
           </Field>
           <Field label="For calls" hint="Discord, Teams and Zoom use this when set to Default" htmlFor="mic-comms">
-            <select
+            <DevicePicker
               id="mic-comms"
-              className="field-select"
-              value={comms?.id ?? ""}
-              onChange={(e) => e.currentTarget.value && run({ type: "setDefaultDevice", id: e.currentTarget.value, role: "communications" })}
-            >
-              {!comms && <option value="">None</option>}
-              {all.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
+              devices={all}
+              value={comms?.id ?? null}
+              empty={comms ? undefined : "None"}
+              onChange={(id) => id && run({ type: "setDefaultDevice", id, role: "communications" })}
+            />
           </Field>
           <Field label="Mute shortcut" hint="Works everywhere, including fullscreen games">
             <HotkeyRecorder config={state.mic} />

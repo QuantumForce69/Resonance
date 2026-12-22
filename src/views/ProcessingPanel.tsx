@@ -4,9 +4,10 @@ import { amountCurve, autoMakeup, compressorCurve, pct, processingSources, signe
 import { setProcessing } from "../lib/store";
 import type { CompressorParams, DspParams, EngineStatus, GateParams, LimiterParams, ProcessingSettings, UiState } from "../lib/types";
 import { DbScale } from "../components/DbScale";
+import { DevicePicker } from "../components/DevicePicker";
 import { Knob } from "../components/Knob";
+import { LabelledSlider } from "../components/LabelledSlider";
 import { Meter } from "../components/Meter";
-import { Slider } from "../components/Slider";
 import { StageModule } from "../components/StageModule";
 import { Banner, Toggle } from "../components/ui";
 import { CallMix } from "./CallMix";
@@ -79,19 +80,14 @@ export function ProcessingPanel({ state }: { state: UiState }) {
         <label htmlFor="proc-source" className="text-[13px] text-fog">
           Source
         </label>
-        <select
+        <DevicePicker
           id="proc-source"
-          className="field-select max-w-[280px]"
-          value={p.sourceId ?? ""}
-          onChange={(e) => save({ sourceId: e.currentTarget.value || null })}
-        >
-          <option value="">Automatic (your usual mic)</option>
-          {processingSources(state).map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </select>
+          className="max-w-[280px]"
+          devices={processingSources(state)}
+          value={p.sourceId}
+          empty="Automatic (your usual mic)"
+          onChange={(sourceId) => save({ sourceId })}
+        />
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] items-start gap-4">
@@ -209,11 +205,14 @@ export function ProcessingPanel({ state }: { state: UiState }) {
         <div className="flex items-center gap-4">
           <Toggle checked={p.monitor} onChange={(monitor) => save({ monitor })} label="Hear yourself" />
           <div className="min-w-0 flex-1">
-            <div className="mb-1.5 flex items-baseline justify-between">
-              <span className="text-[13px] text-fog">Hear yourself</span>
-              <span className="num text-[14px]">{pct(p.monitorLevel)}</span>
-            </div>
-            <Slider value={p.monitorLevel} label="Monitoring level" disabled={!p.monitor} onChange={(monitorLevel) => save({ monitorLevel })} />
+            <LabelledSlider
+              title="Hear yourself"
+              label="Monitoring level"
+              text={pct(p.monitorLevel)}
+              value={p.monitorLevel}
+              disabled={!p.monitor}
+              onChange={(monitorLevel) => save({ monitorLevel })}
+            />
           </div>
         </div>
       </div>
