@@ -97,11 +97,11 @@ impl Link {
         Err(LinkError::NoAnswer)
     }
 
-    /// Waits for a message starting with `id`; other messages stay queued.
-    pub async fn wait_for(&mut self, id: u8, limit: Duration) -> Result<Vec<u8>, LinkError> {
+    /// Waits for a message starting with `start`; other messages stay queued.
+    pub async fn wait_for(&mut self, start: &[u8], limit: Duration) -> Result<Vec<u8>, LinkError> {
         let search = async {
             loop {
-                if let Some(i) = self.queue.iter().position(|p| p[0] == id) {
+                if let Some(i) = self.queue.iter().position(|p| p.starts_with(start)) {
                     return Ok(self.queue.remove(i).unwrap_or_default());
                 }
                 let frame = self.frame().await?;
@@ -113,10 +113,10 @@ impl Link {
 
     /// Sends a "get" command and returns its reply.
     pub async fn request(&mut self, command: &Allowed) -> Result<Vec<u8>, LinkError> {
-        let id = command.reply_id();
-        self.queue.retain(|p| p[0] != id); // an answer to an earlier request that had timed out
+        let start = command.reply_start();
+        self.queue.retain(|p| !p.starts_with(&start)); // an answer to an earlier request that had timed out
         self.send(command).await?;
-        self.wait_for(id, REPLY_TIMEOUT).await
+        self.wait_for(&start, REPLY_TIMEOUT).await
     }
 }
 
@@ -135,6 +135,15 @@ mod tests {
         tokio::task::yield_now().await;
         assert_eq!(fake.seqs(), [0, 1, 0]);
         assert_eq!(fake.unacked(), 0, "every reply is acknowledged");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_repeated_model_reply_is_not_taken_for_the_firmware() {
+        let (fake, pipe) = FakeXm6::start();
+        fake.repeat_model();
+        let mut link = Link::new(pipe);
+        assert_eq!(link.request(&Allowed::get_model()).await.unwrap()[..2], [0x05, 0x01]);
+        assert_eq!(link.request(&Allowed::get_firmware()).await.unwrap(), b"\x05\x02\x053.1.5");
     }
 
     #[tokio::test(start_paused = true)]

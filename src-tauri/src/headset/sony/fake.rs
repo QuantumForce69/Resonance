@@ -19,6 +19,7 @@ struct Inner {
     ignore: usize,
     unacked: usize,
     refuse_changes: bool,
+    repeat_model: bool,
 }
 
 #[derive(Clone)]
@@ -36,6 +37,10 @@ impl Inner {
         [&[id, 0x19, 0x01][..], &self.noise].concat()
     }
 
+    fn model_message(&self) -> Vec<u8> {
+        [&[0x05, 0x01, self.model.len() as u8], self.model.as_bytes()].concat()
+    }
+
     fn on_command(&mut self, seq: u8, p: Vec<u8>) {
         self.commands.push((seq, p.clone()));
         if self.ignore > 0 {
@@ -47,8 +52,13 @@ impl Inner {
         }
         match p.as_slice() {
             [0x00, 0x00] => self.data(&[0x01, 0x00, 0x03, 0x00, 0x30, 0x32, 0x00, 0x00]),
-            [0x04, 0x01] => self.data(&[&[0x05, 0x01, self.model.len() as u8], self.model.as_bytes()].concat()),
-            [0x04, 0x02] => self.data(b"\x05\x02\x053.1.5"),
+            [0x04, 0x01] => self.data(&self.model_message()),
+            [0x04, 0x02] => {
+                if self.repeat_model {
+                    self.data(&self.model_message());
+                }
+                self.data(b"\x05\x02\x053.1.5");
+            }
             [0x06, 0x00] => self.data(&[0x07, 0x00, 0x03, 0x23, 0xFF, 0x20, 0xFF, 0x6D, 0x0B]),
             [0x22, 0x00] => self.data(&[0x23, 0x00, self.battery[0], self.battery[1]]),
             [0x66, 0x19] => self.data(&self.noise_message(0x67)),
@@ -80,6 +90,7 @@ impl FakeXm6 {
             ignore: 0,
             unacked: 0,
             refuse_changes: false,
+            repeat_model: false,
         })));
         let peer = fake.clone();
         tokio::spawn(async move {
@@ -113,6 +124,10 @@ impl FakeXm6 {
     }
     pub fn refuse_changes(&self) {
         self.0.lock().unwrap().refuse_changes = true;
+    }
+    /// Sends the model reply again just before the firmware reply, as the real ones can when a reply was resent.
+    pub fn repeat_model(&self) {
+        self.0.lock().unwrap().repeat_model = true;
     }
     pub fn set_model(&self, model: &'static str) {
         self.0.lock().unwrap().model = model;
