@@ -233,7 +233,7 @@ impl Actor {
             return Ok(Ok(()));
         }
         self.link.send(&Allowed::set_noise(&wanted)).await?;
-        match self.link.wait_for(NOISE_NOTIFY, CHANGE_TIMEOUT).await {
+        match self.link.wait_for(&[NOISE_NOTIFY], CHANGE_TIMEOUT).await {
             Ok(p) => self.apply(&p),
             Err(LinkError::NoAnswer) => {}
             Err(e) => return Err(e),

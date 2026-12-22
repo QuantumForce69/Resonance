@@ -10,12 +10,12 @@ mod wnd;
 
 use tauri::Manager;
 
-use crate::{error::AudioError, paths, settings::Settings, worker};
+use crate::{error::AudioError, paths, settings::SettingsStore, worker};
 
 pub fn run() {
     let _log_guard = logging::init(&paths::logs_dir());
-    let settings_path = paths::settings_path();
-    let initial = Settings::load(&settings_path);
+    let store = SettingsStore::open(paths::settings_path());
+    let initial = store.initial.clone();
     // Set by the Start with Windows entry: stay in the tray whatever "Start in the tray" says.
     let args: Vec<String> = std::env::args().collect();
     let launched_minimized = restart::wants_restart(&args) || args.iter().any(|a| a == crate::win::startup::MINIMIZED_ARG);
@@ -35,16 +35,22 @@ pub fn run() {
         .manage(wnd::VisibleWindows::default())
         .manage(control::MicStatus::default())
         .manage(alert::BatteryAlerts::default())
+        .manage(hotkeys::MicHotkey::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             app.state::<alert::BatteryAlerts>().configure(&initial.ui);
+            if !store.saves() {
+                let message = "Your settings couldn't be read, so Resonance started with the defaults and won't save changes. \
+                               Quit it from the tray and open it again to get your settings back.";
+                sink::push_notice(&handle, AudioError::Unavailable(message.into()));
+            }
             // Managed first, so the worker's very first state can tell it which headset Windows plays through.
             let (headset, inbox) = crate::headset::HeadsetHandle::channel();
             app.manage(headset);
             let worker = worker::spawn(
                 crate::win::WasapiBackend::new,
                 || Box::new(crate::win::WasapiEngine::new()) as Box<dyn crate::engine::AudioEngine>,
-                settings_path.clone(),
+                store,
                 sink::TauriSink { app: handle.clone() },
             );
             let commands = worker.clone();

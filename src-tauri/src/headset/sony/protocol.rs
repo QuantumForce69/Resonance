@@ -141,9 +141,10 @@ impl Allowed {
         Self(vec![0x24, 0x03, 0x01])
     }
 
-    /// The first byte of the reply to a "get" command.
-    pub fn reply_id(&self) -> u8 {
-        self.0[0] + 1
+    /// How the reply to a "get" command starts. The second byte matters: the model (`04 01`) and firmware (`04 02`)
+    /// replies share the first.
+    pub fn reply_start(&self) -> [u8; 2] {
+        [self.0[0] + 1, self.0[1]]
     }
 }
 
