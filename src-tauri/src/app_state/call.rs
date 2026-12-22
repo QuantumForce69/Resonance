@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::{clamp01, AppCore, SYSTEM_KEY};
+use super::{commands::clamp01, AppCore, SYSTEM_KEY};
 use crate::{
     backend::AudioBackend,
     engine::SourceSpec,

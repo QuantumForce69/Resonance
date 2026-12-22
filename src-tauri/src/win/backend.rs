@@ -81,6 +81,15 @@ impl Drop for Endpoint {
     }
 }
 
+/// The ids of Windows' default devices.
+#[derive(Default)]
+struct Defaults {
+    output: Option<String>,
+    output_comms: Option<String>,
+    input: Option<String>,
+    input_comms: Option<String>,
+}
+
 /// WASAPI implementation of `AudioBackend`. Must be created and used on one thread.
 ///
 /// The device list, defaults, names and per-device COM objects are cached and rebuilt only when
@@ -93,7 +102,7 @@ pub struct WasapiBackend {
     cached: Option<Snapshot>,
     enumerator: IMMDeviceEnumerator,
     endpoints: Vec<Endpoint>,
-    defaults: [Option<String>; 4],
+    defaults: Defaults,
     polls_since_full: u32,
     sessions: HashMap<String, SessionHandle>,
     boosts: HashMap<String, Option<IAudioVolumeLevel>>,
@@ -123,7 +132,7 @@ impl WasapiBackend {
             cached: None,
             enumerator,
             endpoints: Vec::new(),
-            defaults: Default::default(),
+            defaults: Defaults::default(),
             polls_since_full: 0,
             sessions: HashMap::new(),
             boosts: HashMap::new(),
@@ -179,12 +188,12 @@ impl WasapiBackend {
     /// Re-reads defaults, the endpoint list, names and per-device COM objects.
     fn refresh_topology(&mut self) -> Result<()> {
         let e = &self.enumerator;
-        self.defaults = [
-            default_id(e, eRender, eConsole),
-            default_id(e, eRender, eCommunications),
-            default_id(e, eCapture, eConsole),
-            default_id(e, eCapture, eCommunications),
-        ];
+        self.defaults = Defaults {
+            output: default_id(e, eRender, eConsole),
+            output_comms: default_id(e, eRender, eCommunications),
+            input: default_id(e, eCapture, eConsole),
+            input_comms: default_id(e, eCapture, eCommunications),
+        };
         let mut endpoints = Vec::new();
         for (flow, edf) in [(Flow::Render, eRender), (Flow::Capture, eCapture)] {
             unsafe {
@@ -229,7 +238,9 @@ impl WasapiBackend {
             .map(|e| e.id.as_str())
             .collect();
         self.boosts.retain(|id, _| active_capture.contains(id.as_str()));
-        self.master_meter = self.defaults[0]
+        self.master_meter = self
+            .defaults
+            .output
             .as_ref()
             .and_then(|id| endpoints.iter().find(|e| &e.id == id))
             .and_then(|e| unsafe { e.device.Activate::<IAudioMeterInformation>(CLSCTX_ALL, None) }.ok());
@@ -254,7 +265,13 @@ impl WasapiBackend {
             self.polls_since_full += 1;
         }
 
-        // Devices: cached identity, live volume/mute/boost.
+        let snapshot = Snapshot { devices: self.read_devices(), sessions: self.read_sessions()? };
+        self.cached = Some(snapshot.clone());
+        Ok(snapshot)
+    }
+
+    /// Every device: cached identity, live volume, mute and boost.
+    fn read_devices(&mut self) -> Vec<RawDevice> {
         let mut devices = Vec::with_capacity(self.endpoints.len());
         for i in 0..self.endpoints.len() {
             let (volume, muted) = match &self.endpoints[i].volume {
@@ -275,13 +292,13 @@ impl WasapiBackend {
             } else {
                 None
             };
-            let (dc, dm) = match flow {
-                Flow::Render => (&self.defaults[0], &self.defaults[1]),
-                Flow::Capture => (&self.defaults[2], &self.defaults[3]),
+            let (console, comms) = match flow {
+                Flow::Render => (&self.defaults.output, &self.defaults.output_comms),
+                Flow::Capture => (&self.defaults.input, &self.defaults.input_comms),
             };
             devices.push(RawDevice {
-                default_console: dc.as_deref() == Some(id.as_str()),
-                default_comms: dm.as_deref() == Some(id.as_str()),
+                default_console: console.as_deref() == Some(id.as_str()),
+                default_comms: comms.as_deref() == Some(id.as_str()),
                 id,
                 name,
                 flow,
@@ -291,87 +308,91 @@ impl WasapiBackend {
                 boost,
             });
         }
+        devices
+    }
 
-        // Sessions on every active output. Handles of sessions seen before are kept (with their
-        // notifications); new ones are registered; ones that went away are dropped (unregistered).
+    /// The sessions on every active output. Handles of sessions seen before are kept (with their notifications);
+    /// new ones are registered; ones that went away are dropped (unregistered).
+    fn read_sessions(&mut self) -> Result<Vec<RawSession>> {
         let mut previous = std::mem::take(&mut self.sessions);
         let mut sessions = Vec::new();
         let mut live_pids = HashSet::new();
         let managers: Vec<(String, IAudioSessionManager2)> =
             self.endpoints.iter().filter_map(|e| Some((e.id.clone(), e.sessions.clone()?))).collect();
-        for (dev_id, manager) in managers {
+        for (device_id, manager) in managers {
             unsafe {
                 let list = manager.GetSessionEnumerator()?;
                 for i in 0..list.GetCount()? {
-                    let Ok(ctl) = list.GetSession(i) else { continue };
-                    let Ok(state) = ctl.GetState() else { continue };
-                    if state == AudioSessionStateExpired {
-                        continue;
-                    }
-                    let Ok(ctl2) = ctl.cast::<IAudioSessionControl2>() else { continue };
-                    let is_system = ctl2.IsSystemSoundsSession() == S_OK;
-                    let pid = ctl2.GetProcessId().unwrap_or(0);
-                    let (exe_path, description) = if is_system || pid == 0 {
-                        (None, None)
-                    } else {
-                        match self.proc(pid) {
-                            ProcLookup::Dead => continue,
-                            ProcLookup::Unknown => (None, None),
-                            ProcLookup::Found(p) => (Some(p.exe_path), p.description),
-                        }
-                    };
-                    live_pids.insert(pid);
-                    let Ok(id) = ctl2.GetSessionInstanceIdentifier().map(|p| take_pwstr(p)) else { continue };
-                    let mut handle = match previous.remove(&id) {
-                        Some(h) => h,
-                        None => {
-                            let (Ok(volume), Ok(meter)) =
-                                (ctl.cast::<ISimpleAudioVolume>(), ctl.cast::<IAudioMeterInformation>())
-                            else {
-                                continue;
-                            };
-                            let events = self.changes.session_events.clone();
-                            let _ = ctl.RegisterAudioSessionNotification(&events);
-                            SessionHandle { volume, meter, control: ctl.clone(), events, active: false }
-                        }
-                    };
-                    handle.active = state == AudioSessionStateActive;
-                    let volume = &handle.volume;
-                    let level = volume.GetMasterVolume().unwrap_or(1.0);
-                    let muted = volume.GetMute().map(|m| m.as_bool()).unwrap_or(false);
-                    let session_name = ctl
-                        .GetDisplayName()
-                        .ok()
-                        .map(|p| take_pwstr(p))
-                        .filter(|s| !s.is_empty() && !s.starts_with('@'));
-                    let output = if is_system {
-                        None
-                    } else {
-                        self.routing
-                            .as_ref()
-                            .and_then(|r| r.get(pid).ok().flatten())
-                            .map(|o| self.canonical_device(&o).unwrap_or(o))
-                    };
-                    sessions.push(RawSession {
-                        id: id.clone(),
-                        pid,
-                        exe_path,
-                        display_name: session_name.or(description),
-                        is_system,
-                        device_id: dev_id.clone(),
-                        volume: level,
-                        muted,
-                        output,
-                    });
-                    self.sessions.insert(id, handle);
+                    let Ok(control) = list.GetSession(i) else { continue };
+                    sessions.extend(self.read_session(&control, &device_id, &mut previous, &mut live_pids));
                 }
             }
         }
         self.procs.retain(|pid, _| live_pids.contains(pid));
+        Ok(sessions)
+    }
 
-        let snapshot = Snapshot { devices, sessions };
-        self.cached = Some(snapshot.clone());
-        Ok(snapshot)
+    /// One session, or `None` if it has ended. Its handle moves from `previous` to `self.sessions`.
+    ///
+    /// # Safety
+    /// `ctl` must belong to this thread's COM apartment.
+    unsafe fn read_session(
+        &mut self,
+        ctl: &IAudioSessionControl,
+        device_id: &str,
+        previous: &mut HashMap<String, SessionHandle>,
+        live_pids: &mut HashSet<u32>,
+    ) -> Option<RawSession> {
+        let state = ctl.GetState().ok().filter(|s| *s != AudioSessionStateExpired)?;
+        let ctl2 = ctl.cast::<IAudioSessionControl2>().ok()?;
+        let is_system = ctl2.IsSystemSoundsSession() == S_OK;
+        let pid = ctl2.GetProcessId().unwrap_or(0);
+        let (exe_path, description) = if is_system || pid == 0 {
+            (None, None)
+        } else {
+            match self.proc(pid) {
+                ProcLookup::Dead => return None,
+                ProcLookup::Unknown => (None, None),
+                ProcLookup::Found(p) => (Some(p.exe_path), p.description),
+            }
+        };
+        live_pids.insert(pid);
+        let id = take_pwstr(ctl2.GetSessionInstanceIdentifier().ok()?);
+        let mut handle = match previous.remove(&id) {
+            Some(h) => h,
+            None => {
+                let volume = ctl.cast::<ISimpleAudioVolume>().ok()?;
+                let meter = ctl.cast::<IAudioMeterInformation>().ok()?;
+                let events = self.changes.session_events.clone();
+                let _ = ctl.RegisterAudioSessionNotification(&events);
+                SessionHandle { volume, meter, control: ctl.clone(), events, active: false }
+            }
+        };
+        handle.active = state == AudioSessionStateActive;
+        let volume = handle.volume.GetMasterVolume().unwrap_or(1.0);
+        let muted = handle.volume.GetMute().map(|m| m.as_bool()).unwrap_or(false);
+        let session_name =
+            ctl.GetDisplayName().ok().map(|p| take_pwstr(p)).filter(|s| !s.is_empty() && !s.starts_with('@'));
+        let output = if is_system {
+            None
+        } else {
+            self.routing
+                .as_ref()
+                .and_then(|r| r.get(pid).ok().flatten())
+                .map(|o| self.canonical_device(&o).unwrap_or(o))
+        };
+        self.sessions.insert(id.clone(), handle);
+        Some(RawSession {
+            id,
+            pid,
+            exe_path,
+            display_name: session_name.or(description),
+            is_system,
+            device_id: device_id.to_string(),
+            volume,
+            muted,
+            output,
+        })
     }
 }
 

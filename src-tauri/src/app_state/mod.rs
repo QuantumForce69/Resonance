@@ -1,19 +1,21 @@
 mod call;
-#[cfg(test)]
-mod call_tests;
+mod commands;
 mod group;
 mod processing;
+mod profiles;
+mod restart;
+mod watchdog;
+
+#[cfg(test)]
+mod call_tests;
 #[cfg(test)]
 mod processing_tests;
-mod profiles;
 #[cfg(test)]
 mod profiles_tests;
-mod restart;
 #[cfg(test)]
 mod restart_tests;
 #[cfg(test)]
 mod tests;
-mod watchdog;
 
 pub use call::root_pids;
 pub use group::{app_key, group_sessions, SYSTEM_KEY};
@@ -43,14 +45,6 @@ pub struct AppCore<B: AudioBackend> {
     notices: Vec<AudioError>,
     /// Saved outputs for apps a profile wanted routed while they weren't playing.
     pending_outputs: HashMap<String, AppOutput>,
-}
-
-fn clamp01(v: f32) -> Result<f32> {
-    if v.is_finite() {
-        Ok(v.clamp(0.0, 1.0))
-    } else {
-        Err(AudioError::Invalid(format!("Invalid volume {v}")))
-    }
 }
 
 impl<B: AudioBackend> AppCore<B> {
@@ -269,136 +263,6 @@ impl<B: AudioBackend> AppCore<B> {
         if let Some(d) = self.state.devices.iter_mut().find(|d| d.id == id) {
             f(d);
         }
-    }
-
-    fn reapply_device_prefs(&mut self) {
-        for d in &mut self.state.devices {
-            let p = self.settings.devices.get(&d.id).cloned().unwrap_or_default();
-            d.name = p.alias.clone().unwrap_or_else(|| d.original_name.clone());
-            d.alias = p.alias;
-            d.hidden = p.hidden;
-        }
-    }
-
-    pub fn apply(&mut self, cmd: Command) -> Result<()> {
-        match cmd {
-            Command::SetAppVolume { key, volume } => {
-                let v = clamp01(volume)?;
-                for sid in self.app(&key)?.session_ids.clone() {
-                    self.backend.set_session_volume(&sid, v)?;
-                }
-                self.patch_app(&key, |a| a.volume = v);
-            }
-            Command::SetAppMute { key, muted } => {
-                for sid in self.app(&key)?.session_ids.clone() {
-                    self.backend.set_session_mute(&sid, muted)?;
-                }
-                self.patch_app(&key, |a| a.muted = muted);
-            }
-            Command::SetAppOutput { key, device_id } => {
-                if !self.backend.routing_available() {
-                    return Err(AudioError::Unavailable(
-                        "Per-app output routing isn't available on this version of Windows".into(),
-                    ));
-                }
-                if let Some(id) = &device_id {
-                    self.device(id)?;
-                }
-                for pid in self.app(&key)?.pids.clone() {
-                    self.backend.set_app_output(pid, device_id.as_deref())?;
-                }
-                self.refresh()?;
-            }
-            Command::SetDeviceVolume { id, volume } => {
-                let v = clamp01(volume)?;
-                self.device(&id)?;
-                self.backend.set_device_volume(&id, v)?;
-                self.patch_device(&id, |d| d.volume = v);
-            }
-            Command::SetDeviceMute { id, muted } => {
-                self.device(&id)?;
-                self.backend.set_device_mute(&id, muted)?;
-                self.patch_device(&id, |d| d.muted = muted);
-            }
-            Command::SetDefaultDevice { id, role } => {
-                self.device(&id)?;
-                self.backend.set_default_device(&id, role)?;
-                self.refresh()?;
-            }
-            Command::SetDeviceAlias { id, alias } => {
-                let alias = alias.map(|a| a.trim().to_string()).filter(|a| !a.is_empty());
-                self.settings.devices.entry(id).or_default().alias = alias;
-                self.settings_dirty = true;
-                self.reapply_device_prefs();
-            }
-            Command::SetDeviceHidden { id, hidden } => {
-                self.settings.devices.entry(id).or_default().hidden = hidden;
-                self.settings_dirty = true;
-                self.reapply_device_prefs();
-            }
-            Command::SetMicBoost { id, db } => {
-                let b = self.device(&id)?.boost.clone().ok_or_else(AudioError::no_boost)?;
-                let db = db.clamp(b.min, b.max);
-                self.backend.set_mic_boost(&id, db)?;
-                self.patch_device(&id, |d| {
-                    if let Some(b) = d.boost.as_mut() {
-                        b.db = db;
-                    }
-                });
-            }
-            Command::SetMicMute { muted } => {
-                let id = self.default_mic()?.id.clone();
-                self.backend.set_device_mute(&id, muted)?;
-                self.patch_device(&id, |d| d.muted = muted);
-            }
-            Command::ToggleMicMute => {
-                let (id, muted) = {
-                    let d = self.default_mic()?;
-                    (d.id.clone(), !d.muted)
-                };
-                self.backend.set_device_mute(&id, muted)?;
-                self.patch_device(&id, |d| d.muted = muted);
-            }
-            Command::SetMicConfig { config } => {
-                self.settings.mic = config.clone();
-                self.state.mic = config;
-                self.settings_dirty = true;
-            }
-            Command::SetUiSettings { ui } => {
-                self.settings.ui = ui.clone();
-                self.state.ui = ui;
-                self.settings_dirty = true;
-            }
-            Command::ResetAppMemory => {
-                self.settings.apps.clear();
-                self.settings_dirty = true;
-            }
-            Command::SetAppSend { key, level } => self.set_app_send(&key, level)?,
-            Command::SaveProfile { name, parts, headset } => self.save_profile(&name, parts, headset)?,
-            Command::UpdateProfile { id, headset } => self.update_profile(&id, headset)?,
-            Command::RenameProfile { id, name } => self.rename_profile(&id, &name)?,
-            Command::DeleteProfile { id } => self.delete_profile(&id)?,
-            Command::ApplyProfile { id } => self.apply_profile(&id)?,
-            Command::RestartAudio => {
-                return Err(AudioError::Invalid("Restart audio is handled by the audio worker".into()));
-            }
-            Command::SetProcessing { processing } => {
-                let mut p = processing;
-                p.dsp = p.dsp.clamped();
-                p.monitor_level = clamp01(p.monitor_level)?;
-                self.settings.processing = p;
-                self.settings_dirty = true;
-                let params = self.engine_params();
-                self.engine.set_params(&params);
-                self.engine_state.retry_in = 0;
-                if self.reconcile_processing() {
-                    self.refresh()?;
-                }
-                self.sync_sources();
-                self.state.processing = self.processing_view();
-            }
-        }
-        Ok(())
     }
 
     pub fn meters(&mut self) -> MeterFrame {
