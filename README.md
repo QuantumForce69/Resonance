@@ -137,10 +137,17 @@ cd src-tauri; cargo test --test engine_hw -- --ignored        # processed mic an
 
 The hardware tests use your real devices and play short test tones.
 
+GitHub runs the type check, both test suites, the formatter (`cargo fmt`) and Clippy on every push.
+
 ## How it works
 
 ```
-src/                  React 19 + TypeScript + Tailwind UI (main window, tray flyout)
+src/                  React 19 + TypeScript + Tailwind UI
+  windows/            the main window, tray flyout and first-run setup
+  mixer/ mic/ headphones/ devices/ profiles/ settings/
+                      one folder per page, with its tests
+  components/         controls the pages share
+  lib/                state, backend calls and pure logic
 src-tauri/src/
   app/                Tauri setup, commands, windows and tray
   app_state/          the controller: settings, profiles, processing, call sends
@@ -148,7 +155,9 @@ src-tauri/src/
   win/                Windows APIs: WASAPI sessions and endpoints, process loopback, start-up shortcut
   headset/            headphone control over Bluetooth: Soundcore (via OpenSCQ30) and Sony
 streamdeck/           Stream Deck plugin (Rust): the Mic Mute key
-docs/superpowers/     design specs and implementation plans for each phase
+docs/superpowers/     design specs for each phase
+docs/testing/         manual test checklist
+vendor/openscq30/     Soundcore protocol library, with Resonance's fixes
 ```
 
 - **Mixer state** is event-driven: Windows notifies Resonance of new sessions and volume changes, so nothing is

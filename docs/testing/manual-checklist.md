@@ -1,4 +1,4 @@
-# Phase 1 manual checklist
+# Manual test checklist
 
 Run with `npm.cmd run tauri dev` (or the installed build). Tick each item.
 
