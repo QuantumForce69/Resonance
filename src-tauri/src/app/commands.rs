@@ -162,6 +162,12 @@ pub fn get_battery_alert(alerts: State<'_, alert::BatteryAlerts>) -> Option<aler
     alerts.view()
 }
 
+/// The popup has finished showing alert `id`.
+#[tauri::command]
+pub async fn close_battery_alert(app: AppHandle, id: u32) {
+    alert::close(&app, id).await;
+}
+
 #[tauri::command]
 pub fn test_battery_alert(app: AppHandle) {
     alert::test(&app);

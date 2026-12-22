@@ -13,18 +13,21 @@ pub struct LowBattery {
     pub percent: u8,
 }
 
-/// Remembers which headsets have had their alert since they were last charged.
+/// Remembers which headsets have had their alert since they were last charged, and at which battery level.
 #[derive(Default)]
 pub struct AlertRule {
-    alerted: Vec<HeadsetModel>,
+    alerted: Vec<(HeadsetModel, u32)>,
 }
 
 impl AlertRule {
+    /// Forgets earlier alerts, for when the alert is turned off.
+    pub fn reset(&mut self) {
+        self.alerted.clear();
+    }
+
     /// Call with every new headset state. Returns an alert when one is due.
     pub fn update(&mut self, state: &HeadsetState, settings: &BatteryAlert) -> Option<LowBattery> {
         if !settings.enabled {
-            // Turning the alert back on starts fresh.
-            self.alerted.clear();
             return None;
         }
         let (Connection::Connected, Some(model), Some(battery)) = (&state.connection, state.model, state.battery.as_ref()) else {
@@ -33,14 +36,17 @@ impl AlertRule {
         let (level, max) = (u32::from(battery.level), u32::from(battery.max).max(1));
         // Rounded up to a step the headphones can report: 15% on a five-step battery means its lowest step.
         let mark = (u32::from(settings.level()) * max).div_ceil(100);
-        if battery.charging == Some(true) || level > mark + RECHARGED_MARGIN * max / 100 {
-            self.alerted.retain(|m| *m != model);
+        let charging = battery.charging == Some(true);
+        if charging || level > mark {
+            let recharged = charging || level > mark + RECHARGED_MARGIN * max / 100;
+            // A level that's been lowered since is a new one to reach.
+            self.alerted.retain(|&(m, at)| m != model || (!recharged && at <= mark));
             return None;
         }
-        if level > mark || self.alerted.contains(&model) {
+        if self.alerted.iter().any(|&(m, _)| m == model) {
             return None;
         }
-        self.alerted.push(model);
+        self.alerted.push((model, mark));
         Some(LowBattery { model, percent: (level * 100 / max) as u8 })
     }
 }
@@ -104,11 +110,22 @@ mod tests {
     }
 
     #[test]
-    fn off_stays_quiet_and_turning_on_starts_fresh() {
+    fn off_stays_quiet_and_a_reset_starts_fresh() {
         let mut rule = AlertRule::default();
-        assert!(rule.update(&xm6(10), &at(20)).is_some());
         assert!(rule.update(&xm6(10), &BatteryAlert { enabled: false, ..at(20) }).is_none());
         assert!(rule.update(&xm6(10), &at(20)).is_some());
+        rule.reset();
+        assert!(rule.update(&xm6(10), &at(20)).is_some());
+    }
+
+    #[test]
+    fn a_lowered_level_alerts_when_it_is_reached() {
+        let mut rule = AlertRule::default();
+        assert!(rule.update(&xm6(25), &at(25)).is_some());
+        assert!(rule.update(&xm6(24), &at(20)).is_none());
+        assert!(rule.update(&xm6(20), &at(20)).is_some());
+        assert!(rule.update(&xm6(9), &at(10)).is_none(), "already told, and lower still");
+        assert!(rule.update(&xm6(8), &at(50)).is_none(), "raising it isn't news either");
     }
 
     #[test]

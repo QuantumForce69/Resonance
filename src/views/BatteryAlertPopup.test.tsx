@@ -2,15 +2,13 @@ import { act, render, screen } from "@testing-library/react";
 import * as api from "../lib/api";
 import { ALERT_MS, BatteryAlertPopup } from "./BatteryAlertPopup";
 
-const close = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ close, setTheme: () => Promise.resolve() }) }));
-vi.mock("../lib/api", () => ({ getBatteryAlert: vi.fn(), onBatteryAlert: vi.fn().mockResolvedValue(() => {}) }));
+vi.mock("../lib/api", () => ({ getBatteryAlert: vi.fn(), closeBatteryAlert: vi.fn().mockResolvedValue(undefined), onBatteryAlert: vi.fn().mockResolvedValue(() => {}) }));
 
 describe("BatteryAlertPopup", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
-    vi.mocked(api.getBatteryAlert).mockResolvedValue({ name: "WH-1000XM6", percent: 20, theme: "light" });
+    vi.mocked(api.getBatteryAlert).mockResolvedValue({ id: 1, name: "WH-1000XM6", percent: 20, theme: "light" });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -20,18 +18,20 @@ describe("BatteryAlertPopup", () => {
     expect(screen.getByText("WH-1000XM6, time to recharge")).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe("light");
     act(() => vi.advanceTimersByTime(ALERT_MS - 1));
-    expect(close).not.toHaveBeenCalled();
+    expect(api.closeBatteryAlert).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
-    expect(close).toHaveBeenCalledOnce();
+    expect(api.closeBatteryAlert).toHaveBeenCalledExactlyOnceWith(1);
   });
 
   it("starts over when another alert arrives", async () => {
     await act(async () => void render(<BatteryAlertPopup />));
     act(() => vi.advanceTimersByTime(ALERT_MS - 500));
-    vi.mocked(api.getBatteryAlert).mockResolvedValue({ name: "Space One", percent: 40, theme: "dark" });
+    vi.mocked(api.getBatteryAlert).mockResolvedValue({ id: 2, name: "Space One", percent: 40, theme: "dark" });
     await act(async () => vi.mocked(api.onBatteryAlert).mock.calls[0][0]());
     expect(screen.getByText("Headphones at 40%")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(ALERT_MS - 1));
-    expect(close).not.toHaveBeenCalled();
+    expect(api.closeBatteryAlert).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(api.closeBatteryAlert).toHaveBeenCalledExactlyOnceWith(2);
   });
 });

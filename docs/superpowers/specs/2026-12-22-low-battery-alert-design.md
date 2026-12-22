@@ -24,7 +24,8 @@ The last three show only while the alert is on. They work with the headphones di
 - Once, when the battery is at or below the level and the headphones aren't charging. That includes connecting with a
   battery that's already low.
 - Again only after a recharge: the headphones report charging, or the battery rises more than 5 points above the level.
-  A wobbling reading or a reconnect doesn't repeat it.
+  A wobbling reading or a reconnect doesn't repeat it. Lowering the level while the battery is still above the new one
+  also counts as a new level to reach.
 - Each headset model has its own alert.
 - Turning the setting off forgets earlier alerts. So does quitting Resonance, so low headphones alert once more after a
   restart.
@@ -42,7 +43,7 @@ means going up a step.
   A thin coral line shows the time left.
 - It slides up, stays, and slides down, 5.5 seconds in all. With reduced motion in Windows it appears and disappears
   without moving.
-- It follows Resonance's theme.
+- The card floats: the window around it is transparent. It follows Resonance's theme.
 - It never takes focus, and clicks pass through it.
 - Its window exists only while it's showing, so Resonance uses no extra memory the rest of the time. If the page fails to
   load, the window closes after 15 seconds.

@@ -99,6 +99,7 @@ pub fn run() {
             commands::headset_command,
             commands::get_headset,
             commands::get_battery_alert,
+            commands::close_battery_alert,
             commands::test_battery_alert,
             commands::open_vb_cable,
             commands::save_profile,

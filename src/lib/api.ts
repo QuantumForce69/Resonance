@@ -28,6 +28,7 @@ export const onHeadset = (cb: (h: HeadsetState) => void): Promise<UnlistenFn> =>
   listen<HeadsetState>("headset", (e) => cb(e.payload));
 
 export const getBatteryAlert = () => invoke<BatteryAlertView | null>("get_battery_alert");
+export const closeBatteryAlert = (id: number) => invoke<void>("close_battery_alert", { id });
 export const testBatteryAlert = () => invoke<void>("test_battery_alert");
 export const onBatteryAlert = (cb: () => void): Promise<UnlistenFn> => listen("battery-alert", () => cb());
 

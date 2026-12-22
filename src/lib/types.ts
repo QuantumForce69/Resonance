@@ -52,6 +52,7 @@ export interface BatteryAlert {
 
 /** What the low battery popup shows. */
 export interface BatteryAlertView {
+  id: number;
   name: string;
   percent: number;
   theme: Theme;
