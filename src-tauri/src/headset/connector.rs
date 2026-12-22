@@ -25,8 +25,10 @@ impl LibConnector {
         let session = match OpenSCQ30Session::new(db_path.clone()).await {
             Ok(s) => s,
             Err(e) => {
-                let backup = crate::paths::quarantine(&db_path);
-                tracing::warn!("headset database unusable ({e}); moved to {}", backup.display());
+                match crate::paths::quarantine(&db_path) {
+                    Ok(backup) => tracing::warn!("headset database unusable ({e}); moved to {}", backup.display()),
+                    Err(moving) => tracing::warn!("headset database unusable ({e}) and couldn't be moved: {moving}"),
+                }
                 OpenSCQ30Session::new(db_path).await.map_err(|e| e.to_string())?
             }
         };

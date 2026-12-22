@@ -1,5 +1,4 @@
 use std::{
-    path::{Path, PathBuf},
     sync::mpsc::{self, RecvTimeoutError},
     thread,
     time::{Duration, Instant},
@@ -13,12 +12,16 @@ use crate::{
     engine::AudioEngine,
     error::{AudioError, Result},
     model::{Command, MeterFrame, UiState},
-    settings::Settings,
+    settings::SettingsStore,
 };
 
 pub const RESYNC_INTERVAL: Duration = Duration::from_millis(250);
 pub const METER_INTERVAL: Duration = Duration::from_millis(33);
 pub const SAVE_DEBOUNCE: Duration = Duration::from_millis(500);
+/// How long to wait before trying again when settings couldn't be saved, e.g. while a backup holds the file.
+const SAVE_RETRY: Duration = Duration::from_secs(5);
+/// On shutdown there is no later, so a failed save is repeated at once, for up to 1 s.
+const FINAL_SAVE_TRIES: u32 = 10;
 /// How often the worker retries creating the backend while it has none (it failed at startup).
 const BACKEND_RETRY_INTERVAL: Duration = Duration::from_secs(2);
 
@@ -112,7 +115,7 @@ impl WorkerHandle {
 
 /// Starts the audio worker. The factories are called once now and again on every restart, always on the
 /// worker thread (the backend's COM objects belong to it).
-pub fn spawn<F, E, B, S>(make_backend: F, make_engine: E, settings_path: PathBuf, sink: S) -> WorkerHandle
+pub fn spawn<F, E, B, S>(make_backend: F, make_engine: E, store: SettingsStore, sink: S) -> WorkerHandle
 where
     F: Fn() -> Result<B> + Send + 'static,
     E: Fn() -> Box<dyn AudioEngine> + Send + 'static,
@@ -127,7 +130,7 @@ where
                 core: None,
                 make_backend: &make_backend,
                 make_engine: &make_engine,
-                path: &settings_path,
+                store: &store,
                 sink: &sink,
                 last_restart_done: None,
             };
@@ -137,21 +140,20 @@ where
     WorkerHandle { tx }
 }
 
-fn save(core: &AppCore<impl AudioBackend>, path: &Path) {
-    if let Err(e) = core.settings().save(path) {
-        tracing::error!("couldn't save settings: {e}");
-    }
-}
-
 /// Stops the engine, gives Windows its default mics back and saves anything unsaved.
-fn stop<B: AudioBackend>(core: &mut AppCore<B>, path: &Path, unsaved: bool) {
+fn stop<B: AudioBackend>(core: &mut AppCore<B>, store: &SettingsStore, unsaved: bool) {
     // One last read so changes made since the previous refresh are remembered.
     if let Err(e) = core.refresh() {
         tracing::warn!("final refresh failed: {e}");
     }
     core.shutdown();
     if core.take_settings_dirty() || unsaved {
-        save(core, path);
+        for _ in 0..FINAL_SAVE_TRIES {
+            if store.save(core.settings()) {
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
     }
     core.stop_metering();
 }
@@ -174,7 +176,7 @@ struct Worker<'a, B: AudioBackend, S: EventSink> {
     core: Option<AppCore<B>>,
     make_backend: &'a dyn Fn() -> Result<B>,
     make_engine: &'a dyn Fn() -> Box<dyn AudioEngine>,
-    path: &'a Path,
+    store: &'a SettingsStore,
     sink: &'a S,
     /// When the last successful restart finished; restarts requested before then are already covered by it.
     last_restart_done: Option<Instant>,
@@ -183,7 +185,7 @@ struct Worker<'a, B: AudioBackend, S: EventSink> {
 impl<B: AudioBackend, S: EventSink> Worker<'_, B, S> {
     fn create_core(&mut self) -> Result<()> {
         let backend = (self.make_backend)()?;
-        let mut core = AppCore::new(backend, Settings::load(self.path));
+        let mut core = AppCore::new(backend, self.store.initial.clone());
         core.set_engine((self.make_engine)());
         if let Err(e) = core.refresh() {
             tracing::warn!("initial refresh failed: {e}");
@@ -294,7 +296,7 @@ impl<B: AudioBackend, S: EventSink> Worker<'_, B, S> {
                 }
                 Ok(Msg::Shutdown(done)) => {
                     if let Some(core) = self.core.as_mut() {
-                        stop(core, self.path, dirty_since.is_some());
+                        stop(core, self.store, dirty_since.is_some());
                     }
                     if let Some(done) = done {
                         let _ = done.send(());
@@ -303,7 +305,7 @@ impl<B: AudioBackend, S: EventSink> Worker<'_, B, S> {
                 }
                 Err(RecvTimeoutError::Disconnected) => {
                     if let Some(core) = self.core.as_mut() {
-                        stop(core, self.path, dirty_since.is_some());
+                        stop(core, self.store, dirty_since.is_some());
                     }
                     return;
                 }
@@ -372,8 +374,7 @@ impl<B: AudioBackend, S: EventSink> Worker<'_, B, S> {
             }
             if let Some(d) = dirty_since {
                 if now >= d + SAVE_DEBOUNCE {
-                    save(core, self.path);
-                    dirty_since = None;
+                    dirty_since = (!self.store.save(core.settings())).then(|| now + SAVE_RETRY);
                 }
             }
         }
@@ -383,6 +384,7 @@ impl<B: AudioBackend, S: EventSink> Worker<'_, B, S> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::Settings;
     use crate::{engine::NullEngine, fake::FakeBackend, model::Flow};
     use std::sync::mpsc;
 
@@ -434,10 +436,29 @@ mod tests {
     fn emits_initial_state_and_mic_status() {
         let dir = tempfile::tempdir().unwrap();
         let (tx, rx) = mpsc::channel();
-        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), dir.path().join("s.json"), TestSink(tx));
+        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(dir.path().join("s.json")), TestSink(tx));
         assert_eq!(wait_for(&rx, "state"), "state apps=1");
         assert_eq!(wait_for(&rx, "mic"), "mic false");
         h.shutdown();
+    }
+
+    #[test]
+    fn a_save_blocked_by_another_program_is_not_lost() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.json");
+        Settings::default().save(&path).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(path.clone()), TestSink(tx));
+        wait_for(&rx, "state");
+        // Readable by everyone but not replaceable, like a file being backed up.
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(&path).unwrap();
+        h.command_blocking(Command::SetAppVolume { key: "spotify.exe".into(), volume: 0.25 }).unwrap();
+        std::thread::sleep(Duration::from_millis(1000));
+        drop(held);
+        assert!(!Settings::load(&path).unwrap().apps.contains_key("spotify.exe"), "the save should have been blocked");
+        h.shutdown_and_wait(Duration::from_secs(3));
+        assert_eq!(Settings::load(&path).unwrap().apps["spotify.exe"].volume, 0.25);
     }
 
     #[test]
@@ -445,7 +466,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("s.json");
         let (tx, rx) = mpsc::channel();
-        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), path.clone(), TestSink(tx));
+        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(path.clone()), TestSink(tx));
         wait_for(&rx, "state");
         h.command_blocking(Command::SetAppVolume { key: "spotify.exe".into(), volume: 0.25 }).unwrap();
         let err = h.command_blocking(Command::SetAppMute { key: "nope".into(), muted: true }).unwrap_err();
@@ -454,7 +475,7 @@ mod tests {
         assert_eq!(wait_for(&rx, "mic"), "mic false");
         assert_eq!(wait_for(&rx, "mic"), "mic true");
         std::thread::sleep(Duration::from_millis(1500));
-        assert_eq!(Settings::load(&path).apps["spotify.exe"].volume, 0.25);
+        assert_eq!(Settings::load(&path).unwrap().apps["spotify.exe"].volume, 0.25);
         h.shutdown();
     }
 
@@ -462,7 +483,7 @@ mod tests {
     fn meters_flow_only_while_metering_is_on() {
         let dir = tempfile::tempdir().unwrap();
         let (tx, rx) = mpsc::channel();
-        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), dir.path().join("s.json"), TestSink(tx));
+        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(dir.path().join("s.json")), TestSink(tx));
         wait_for(&rx, "state");
         std::thread::sleep(Duration::from_millis(200));
         assert!(rx.try_iter().all(|m| !m.starts_with("meters")));
@@ -483,7 +504,7 @@ mod tests {
         let h = spawn::<_, _, FakeBackend, _>(
             || Err(AudioError::Os("no audio".into())),
             || Box::new(NullEngine),
-            dir.path().join("s.json"),
+            SettingsStore::open(dir.path().join("s.json")),
             TestSink(tx),
         );
         assert_eq!(wait_for(&rx, "notice"), "notice no audio");
@@ -505,7 +526,7 @@ mod tests {
                 }
             },
             || Box::new(NullEngine),
-            dir.path().join("s.json"),
+            SettingsStore::open(dir.path().join("s.json")),
             TestSink(tx),
         );
         assert_eq!(wait_for(&rx, "notice"), "notice audio service not ready");
@@ -519,11 +540,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("s.json");
         let (tx, rx) = mpsc::channel();
-        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), path.clone(), TestSink(tx));
+        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(path.clone()), TestSink(tx));
         wait_for(&rx, "state");
         h.command_blocking(Command::SetAppVolume { key: "spotify.exe".into(), volume: 0.3 }).unwrap();
         h.shutdown_and_wait(Duration::from_secs(3));
-        assert_eq!(Settings::load(&path).apps["spotify.exe"].volume, 0.3);
+        assert_eq!(Settings::load(&path).unwrap().apps["spotify.exe"].volume, 0.3);
         h.shutdown_and_wait(Duration::from_secs(3));
     }
 
@@ -539,7 +560,7 @@ mod tests {
                 Ok(fake())
             },
             || Box::new(NullEngine),
-            dir.path().join("s.json"),
+            SettingsStore::open(dir.path().join("s.json")),
             TestSink(tx),
         );
         wait_for(&rx, "state");
@@ -565,7 +586,7 @@ mod tests {
                 Ok(fake())
             },
             || Box::new(NullEngine),
-            dir.path().join("s.json"),
+            SettingsStore::open(dir.path().join("s.json")),
             TestSink(tx),
         );
         wait_for(&rx, "state");
