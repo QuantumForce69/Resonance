@@ -125,6 +125,19 @@ export function Toggle({
   );
 }
 
+/** A labelled switch in a list of settings. */
+export function ToggleRow({ label, hint, checked, disabled = false, onChange }: { label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-t border-groove pt-5">
+      <div>
+        <div className="font-medium">{label}</div>
+        <div className="mt-0.5 text-[12px] text-fog">{hint}</div>
+      </div>
+      <Toggle label={label} checked={checked} disabled={disabled} onChange={onChange} />
+    </div>
+  );
+}
+
 export function Field({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: ReactNode }) {
   return (
     <div className="border-b border-groove py-5 last:border-b-0">

@@ -2,11 +2,12 @@ import { useState } from "react";
 import { LEVEL_OPTIONS, ambientOptions, batteryText, connectionLabel, isConnected } from "../lib/headset";
 import { runHeadset, useStore } from "../lib/store";
 import type { AmbientSound, HeadsetState, NcMode } from "../lib/types";
+import { BatteryAlertSettings } from "../components/BatteryAlertSettings";
 import { BatteryGauge } from "../components/BatteryGauge";
 import { EqFaders } from "../components/EqFaders";
 import { LeverSwitch } from "../components/LeverSwitch";
 import { Slider } from "../components/Slider";
-import { Panel, Segmented, Toggle, ViewHeader } from "../components/ui";
+import { Panel, Segmented, ToggleRow, ViewHeader } from "../components/ui";
 
 const NC_MODES: { value: NcMode; label: string }[] = [
   { value: "adaptive", label: "Adaptive" },
@@ -43,18 +44,6 @@ function NoiseCancelling({ headset, disabled }: { headset: HeadsetState; disable
           {headset.adaptiveNc ? `Adjusting automatically, currently ${headset.adaptiveNc} of 5` : "Adjusting automatically"}
         </p>
       )}
-    </div>
-  );
-}
-
-function ToggleRow({ label, hint, checked, disabled, onChange }: { label: string; hint: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <div className="flex items-center justify-between gap-4 border-t border-groove pt-5">
-      <div>
-        <div className="font-medium">{label}</div>
-        <div className="mt-0.5 text-[12px] text-fog">{hint}</div>
-      </div>
-      <Toggle label={label} checked={checked} disabled={disabled} onChange={onChange} />
     </div>
   );
 }
@@ -191,6 +180,7 @@ export function HeadphonesView() {
             <p className="m-0 text-[13px] text-dim">Unavailable</p>
           )}
           {connected && headset.canPowerOff && <PowerOff />}
+          <BatteryAlertSettings battery={headset.battery} />
           <dl className="m-0 mt-auto grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 border-t border-groove pt-5 text-[13px]">
             <dt className="text-fog">Firmware</dt>
             <dd className="num m-0">{headset.firmware ?? "—"}</dd>
