@@ -7,9 +7,9 @@ use windows::core::{implement, Interface, Ref, Result as WinResult, BOOL, GUID, 
 use windows::Win32::{
     Foundation::PROPERTYKEY,
     Media::Audio::{
-        AudioSessionDisconnectReason, AudioSessionState,
+        AudioSessionDisconnectReason, AudioSessionState, EDataFlow, ERole,
         Endpoints::{IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl},
-        EDataFlow, ERole, IAudioSessionControl, IAudioSessionEvents, IAudioSessionEvents_Impl, IAudioSessionNotification,
+        IAudioSessionControl, IAudioSessionEvents, IAudioSessionEvents_Impl, IAudioSessionNotification,
         IAudioSessionNotification_Impl, IMMDeviceEnumerator, IMMNotificationClient, IMMNotificationClient_Impl,
         AUDIO_VOLUME_NOTIFICATION_DATA, DEVICE_STATE,
     },
@@ -111,7 +111,13 @@ impl IAudioSessionEvents_Impl for StateWatcher_Impl {
     fn OnSimpleVolumeChanged(&self, _volume: f32, _mute: BOOL, _context: *const GUID) -> WinResult<()> {
         self.mark()
     }
-    fn OnChannelVolumeChanged(&self, _count: u32, _volumes: *const f32, _changed: u32, _context: *const GUID) -> WinResult<()> {
+    fn OnChannelVolumeChanged(
+        &self,
+        _count: u32,
+        _volumes: *const f32,
+        _changed: u32,
+        _context: *const GUID,
+    ) -> WinResult<()> {
         Ok(())
     }
     fn OnGroupingParamChanged(&self, _param: *const GUID, _context: *const GUID) -> WinResult<()> {

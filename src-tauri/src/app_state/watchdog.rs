@@ -49,8 +49,7 @@ impl Watchdog {
             }
         }
         // Watch what is in use now, plus devices that dropped out, so they are recognised when they return.
-        let mut next: HashMap<String, String> =
-            in_use.iter().filter(|(id, _)| present.contains(id)).cloned().collect();
+        let mut next: HashMap<String, String> = in_use.iter().filter(|(id, _)| present.contains(id)).cloned().collect();
         for (id, name) in &self.watched {
             if self.missing.contains(id) {
                 next.entry(id.clone()).or_insert_with(|| name.clone());

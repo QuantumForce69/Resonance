@@ -30,7 +30,9 @@ impl AlertRule {
         if !settings.enabled {
             return None;
         }
-        let (Connection::Connected, Some(model), Some(battery)) = (&state.connection, state.model, state.battery.as_ref()) else {
+        let (Connection::Connected, Some(model), Some(battery)) =
+            (&state.connection, state.model, state.battery.as_ref())
+        else {
             return None;
         };
         let (level, max) = (u32::from(battery.level), u32::from(battery.max).max(1));
@@ -90,7 +92,11 @@ mod tests {
 
     #[test]
     fn alerts_again_only_after_a_recharge() {
-        assert_eq!(alerts(&at(20), &[xm6(20), xm6(25), xm6(20)]), [Some(20), None, None], "a small wobble isn't a recharge");
+        assert_eq!(
+            alerts(&at(20), &[xm6(20), xm6(25), xm6(20)]),
+            [Some(20), None, None],
+            "a small wobble isn't a recharge"
+        );
         assert_eq!(alerts(&at(20), &[xm6(20), xm6(26), xm6(20)]), [Some(20), None, Some(20)]);
         let charging = state(HeadsetModel::Wh1000xm6, 10, 100, Some(true));
         assert_eq!(alerts(&at(20), &[charging.clone(), xm6(10), charging, xm6(11)]), [None, Some(10), None, Some(11)]);
@@ -100,13 +106,19 @@ mod tests {
     fn five_step_batteries_round_the_level_up() {
         let space_one = |level| state(HeadsetModel::SpaceOne, level, 5, None);
         assert_eq!(alerts(&at(15), &[space_one(2), space_one(1), space_one(1)]), [None, Some(20), None]);
-        assert_eq!(alerts(&at(25), &[space_one(3), space_one(2), space_one(1), space_one(5), space_one(2)]), [None, Some(40), None, None, Some(40)]);
+        assert_eq!(
+            alerts(&at(25), &[space_one(3), space_one(2), space_one(1), space_one(5), space_one(2)]),
+            [None, Some(40), None, None, Some(40)]
+        );
     }
 
     #[test]
     fn each_headset_has_its_own_alert() {
         let space_one = state(HeadsetModel::SpaceOne, 1, 5, None);
-        assert_eq!(alerts(&at(20), &[xm6(20), space_one.clone(), xm6(20), space_one]), [Some(20), Some(20), None, None]);
+        assert_eq!(
+            alerts(&at(20), &[xm6(20), space_one.clone(), xm6(20), space_one]),
+            [Some(20), Some(20), None, None]
+        );
     }
 
     #[test]

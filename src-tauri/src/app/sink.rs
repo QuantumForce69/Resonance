@@ -100,7 +100,8 @@ mod tests {
         let mut xm6 = FakeBackend::named("xm6", Flow::Render, "Headphones (WH-1000XM6)");
         xm6.default_console = true;
         let other = FakeBackend::named("s1", Flow::Render, "Headphones (soundcore Space One)");
-        let mut core = AppCore::new(FakeBackend { devices: vec![other, xm6], ..Default::default() }, Settings::default());
+        let mut core =
+            AppCore::new(FakeBackend { devices: vec![other, xm6], ..Default::default() }, Settings::default());
         core.refresh().unwrap();
         core.apply(Command::SetDeviceAlias { id: "xm6".into(), alias: Some("My headphones".into()) }).unwrap();
         assert_eq!(output_headset(&core.state().devices), Some(HeadsetModel::Wh1000xm6));

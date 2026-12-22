@@ -163,7 +163,8 @@ pub async fn run(connector: Arc<dyn HeadsetConnector>, mut inbox: Inbox, sink: i
     // Set by "Power off" until the next connection, so it doesn't look like a lost connection.
     let mut switched_off = false;
     loop {
-        let mut state = HeadsetState::with_connection(if switched_off { Connection::SwitchedOff } else { Connection::Connecting });
+        let mut state =
+            HeadsetState::with_connection(if switched_off { Connection::SwitchedOff } else { Connection::Connecting });
         sink.state(&state);
         let mut not_found = false;
         // Read directly, because changes that arrived while busy are still queued.
@@ -341,7 +342,8 @@ mod tests {
         pred: impl Fn(&HeadsetState) -> bool,
     ) -> HeadsetState {
         loop {
-            let s = tokio::time::timeout(Duration::from_secs(120), rx.recv()).await.expect("timed out").expect("closed");
+            let s =
+                tokio::time::timeout(Duration::from_secs(120), rx.recv()).await.expect("timed out").expect("closed");
             if pred(&s) {
                 return s;
             }

@@ -67,7 +67,9 @@ fn processes_the_default_mic_into_the_cable_without_dropouts() {
     engine.set_params(&EngineParams { dsp: DspParams::default(), monitor_level: 0.0, call: Default::default() });
     thread::sleep(Duration::from_millis(500));
     let dropouts = engine.underruns() - warm_up;
-    println!("mic peak {peak_in:.5}, CABLE Output peak {peak_cable:.5}, dropouts {dropouts} (+{warm_up} while starting)");
+    println!(
+        "mic peak {peak_in:.5}, CABLE Output peak {peak_cable:.5}, dropouts {dropouts} (+{warm_up} while starting)"
+    );
     assert_eq!(engine.failure(), None);
     assert!(peak_in > 0.0, "the microphone delivered pure digital silence (is it muted?)");
     assert!(peak_cable > 0.0, "nothing arrived on CABLE Output");
@@ -120,7 +122,8 @@ fn restart_audio_brings_the_processed_mic_back() {
     let before = console_mic(&core);
     assert_ne!(before.as_deref(), Some(cable_out.as_str()), "quit Resonance (it's processing) before this test");
 
-    core.apply(Command::SetProcessing { processing: ProcessingSettings { enabled: true, ..Default::default() } }).unwrap();
+    core.apply(Command::SetProcessing { processing: ProcessingSettings { enabled: true, ..Default::default() } })
+        .unwrap();
     assert_eq!(core.state().processing.status, EngineStatus::Running);
     thread::sleep(Duration::from_secs(1));
 
@@ -136,7 +139,8 @@ fn restart_audio_brings_the_processed_mic_back() {
     assert_eq!(console_mic(&core).as_deref(), Some(cable_out.as_str()), "default mic stayed on CABLE Output");
 
     // Turning processing off after a restart still gives the original mic back.
-    core.apply(Command::SetProcessing { processing: ProcessingSettings { enabled: false, ..Default::default() } }).unwrap();
+    core.apply(Command::SetProcessing { processing: ProcessingSettings { enabled: false, ..Default::default() } })
+        .unwrap();
     assert_eq!(console_mic(&core), before, "turning processing off still gives the original mic back");
 }
 
@@ -181,7 +185,8 @@ impl Tone {
             while !flag.load(Ordering::Relaxed) {
                 let free = size - client.GetCurrentPadding().unwrap();
                 if free > 0 {
-                    let buf = std::slice::from_raw_parts_mut(render.GetBuffer(free).unwrap() as *mut f32, free as usize * 2);
+                    let buf =
+                        std::slice::from_raw_parts_mut(render.GetBuffer(free).unwrap() as *mut f32, free as usize * 2);
                     for pair in buf.as_chunks_mut::<2>().0 {
                         let v = amplitude * phase.sin();
                         phase = (phase + std::f32::consts::TAU * 440.0 / 48_000.0) % std::f32::consts::TAU;
@@ -297,9 +302,15 @@ fn sends_an_app_into_the_call() {
     engine.set_sources(&[]);
     let after = readings(2);
     println!("CABLE Output peak: unsent {without:.4}, sent {with:.4}, unsent again {after:.3?}");
-    assert!(without < 0.01, "audio reached the cable without a send (is something playing to CABLE Input, e.g. as the default output?)");
+    assert!(
+        without < 0.01,
+        "audio reached the cable without a send (is something playing to CABLE Input, e.g. as the default output?)"
+    );
     let falling = after.windows(2).all(|w| w[1] <= w[0] + 0.005);
-    assert!(falling && after[after.len() - 1] < with * 0.5, "the tone kept reaching the cable after unsending: {after:?}");
+    assert!(
+        falling && after[after.len() - 1] < with * 0.5,
+        "the tone kept reaching the cable after unsending: {after:?}"
+    );
     assert!(with > 0.1, "the sent tone didn't reach the cable");
     assert_eq!(engine.failure(), None);
 }

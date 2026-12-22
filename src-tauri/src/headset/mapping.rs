@@ -171,7 +171,10 @@ mod tests {
         let mut m = space_one_settings();
         m.remove(&SettingId::BatteryLevel);
         m.insert(SettingId::AmbientSoundMode, serde_json::from_str(r#"{"type":"toggle","value":true}"#).unwrap());
-        m.insert(SettingId::AdaptiveNoiseCanceling, serde_json::from_str(r#"{"type":"information","value":"n/a","translatedValue":"n/a"}"#).unwrap());
+        m.insert(
+            SettingId::AdaptiveNoiseCanceling,
+            serde_json::from_str(r#"{"type":"information","value":"n/a","translatedValue":"n/a"}"#).unwrap(),
+        );
         let s = read_state(&Map(m), "x");
         assert_eq!(s.battery, None);
         assert_eq!(s.ambient_mode, None);
@@ -182,7 +185,10 @@ mod tests {
     #[test]
     fn charging_is_read_when_the_device_reports_it() {
         let mut m = space_one_settings();
-        m.insert(SettingId::IsCharging, serde_json::from_str(r#"{"type":"information","value":"true","translatedValue":"Charging"}"#).unwrap());
+        m.insert(
+            SettingId::IsCharging,
+            serde_json::from_str(r#"{"type":"information","value":"true","translatedValue":"Charging"}"#).unwrap(),
+        );
         assert_eq!(read_state(&Map(m), "x").battery.unwrap().charging, Some(true));
     }
 
@@ -233,6 +239,9 @@ mod tests {
         let err = command_values(&HeadsetCommand::SetEqBands { values: vec![0; 3] }, &s).unwrap_err();
         assert_eq!(err.code(), "invalid");
         let none = HeadsetState::with_connection(Connection::Connected);
-        assert_eq!(command_values(&HeadsetCommand::SetEqBands { values: vec![0; 8] }, &none).unwrap_err().code(), "unavailable");
+        assert_eq!(
+            command_values(&HeadsetCommand::SetEqBands { values: vec![0; 8] }, &none).unwrap_err().code(),
+            "unavailable"
+        );
     }
 }

@@ -129,14 +129,8 @@ mod tests {
             Request::SetMicMute { muted: true }
         );
         assert!(serde_json::from_str::<Request>(r#"{"command":"formatDisk"}"#).is_err());
-        assert_eq!(
-            serde_json::from_str::<Request>(r#"{"command":"restartAudio"}"#).unwrap(),
-            Request::RestartAudio
-        );
-        assert_eq!(
-            Command::from(Request::SetMicMute { muted: false }),
-            Command::SetMicMute { muted: false }
-        );
+        assert_eq!(serde_json::from_str::<Request>(r#"{"command":"restartAudio"}"#).unwrap(), Request::RestartAudio);
+        assert_eq!(Command::from(Request::SetMicMute { muted: false }), Command::SetMicMute { muted: false });
     }
 
     fn start(name: &'static str) -> (MicStatus, mpsc::UnboundedReceiver<Command>) {

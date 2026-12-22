@@ -1,24 +1,24 @@
-mod group;
+mod call;
 #[cfg(test)]
-mod tests;
+mod call_tests;
+mod group;
 mod processing;
 #[cfg(test)]
 mod processing_tests;
-mod restart;
-mod watchdog;
-#[cfg(test)]
-mod restart_tests;
-mod call;
 mod profiles;
 #[cfg(test)]
 mod profiles_tests;
+mod restart;
 #[cfg(test)]
-mod call_tests;
+mod restart_tests;
+#[cfg(test)]
+mod tests;
+mod watchdog;
 
-pub use group::{app_key, group_sessions, SYSTEM_KEY};
 pub use call::root_pids;
-pub use watchdog::Watchdog;
+pub use group::{app_key, group_sessions, SYSTEM_KEY};
 pub use processing::{find_cable, Cable, RETRY_REFRESHES};
+pub use watchdog::Watchdog;
 
 use std::collections::{HashMap, HashSet};
 
@@ -61,7 +61,7 @@ impl<B: AudioBackend> AppCore<B> {
             ui: settings.ui.clone(),
             ..Default::default()
         };
-let mut core = Self {
+        let mut core = Self {
             backend,
             settings,
             state,
@@ -84,7 +84,8 @@ let mut core = Self {
     /// and VB-Cable while the engine runs, and every app's chosen output.
     pub fn in_use_devices(&self) -> Vec<(String, String)> {
         let name = |id: &str| self.state.devices.iter().find(|d| d.id == id).map(|d| d.name.clone());
-        let mut ids: Vec<String> = processing::default_id(&self.state.devices, Flow::Render, Role::Console).into_iter().collect();
+        let mut ids: Vec<String> =
+            processing::default_id(&self.state.devices, Flow::Render, Role::Console).into_iter().collect();
         if let Some(route) = &self.engine_state.route {
             ids.push(route.source_id.clone());
             ids.push(route.cable_id.clone());
@@ -243,11 +244,7 @@ let mut core = Self {
     }
 
     fn device(&self, id: &str) -> Result<&Device> {
-        self.state
-            .devices
-            .iter()
-            .find(|d| d.id == id)
-            .ok_or_else(AudioError::device_gone)
+        self.state.devices.iter().find(|d| d.id == id).ok_or_else(AudioError::device_gone)
     }
 
     fn default_mic(&self) -> Result<&Device> {
@@ -340,11 +337,7 @@ let mut core = Self {
                 self.reapply_device_prefs();
             }
             Command::SetMicBoost { id, db } => {
-                let b = self
-                    .device(&id)?
-                    .boost
-                    .clone()
-                    .ok_or_else(AudioError::no_boost)?;
+                let b = self.device(&id)?.boost.clone().ok_or_else(AudioError::no_boost)?;
                 let db = db.clamp(b.min, b.max);
                 self.backend.set_mic_boost(&id, db)?;
                 self.patch_device(&id, |d| {
@@ -420,7 +413,7 @@ let mut core = Self {
                 (a.key.clone(), p)
             })
             .collect();
-let (proc_in, proc_out) = self.engine.take_peaks();
+        let (proc_in, proc_out) = self.engine.take_peaks();
         MeterFrame { apps, master: peaks.master, mic: peaks.mic, proc_in, proc_out }
     }
 

@@ -18,7 +18,8 @@ pub fn run() {
     let initial = store.initial.clone();
     // Set by the Start with Windows entry: stay in the tray whatever "Start in the tray" says.
     let args: Vec<String> = std::env::args().collect();
-    let launched_minimized = restart::wants_restart(&args) || args.iter().any(|a| a == crate::win::startup::MINIMIZED_ARG);
+    let launched_minimized =
+        restart::wants_restart(&args) || args.iter().any(|a| a == crate::win::startup::MINIMIZED_ARG);
     tracing::info!("Resonance starting");
 
     tauri::Builder::default()
@@ -40,7 +41,8 @@ pub fn run() {
             let handle = app.handle().clone();
             app.state::<alert::BatteryAlerts>().configure(&initial.ui);
             if !store.saves() {
-                let message = "Your settings couldn't be read, so Resonance started with the defaults and won't save changes. \
+                let message =
+                    "Your settings couldn't be read, so Resonance started with the defaults and won't save changes. \
                                Quit it from the tray and open it again to get your settings back.";
                 sink::push_notice(&handle, AudioError::Unavailable(message.into()));
             }
@@ -65,7 +67,9 @@ pub fn run() {
             let headset_sink = sink::HeadsetEvents { app: handle.clone() };
             let demo = std::env::var_os("RESONANCE_DEMO_HEADSET").is_some();
             tauri::async_runtime::spawn(async move {
-                use crate::headset::{device::HeadsetConnector, model::HeadsetModel, sony::SonyConnector, AnyHeadset, LibConnector};
+                use crate::headset::{
+                    device::HeadsetConnector, model::HeadsetModel, sony::SonyConnector, AnyHeadset, LibConnector,
+                };
                 let mut connectors: Vec<(HeadsetModel, std::sync::Arc<dyn HeadsetConnector>)> = Vec::new();
                 if !demo {
                     connectors.push((HeadsetModel::Wh1000xm6, std::sync::Arc::new(SonyConnector)));

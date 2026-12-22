@@ -19,7 +19,9 @@ use windows::Win32::{
     },
     System::{
         Com::CLSCTX_ALL,
-        Threading::{AvRevertMmThreadCharacteristics, AvSetMmThreadCharacteristicsW, CreateEventW, WaitForSingleObject},
+        Threading::{
+            AvRevertMmThreadCharacteristics, AvSetMmThreadCharacteristicsW, CreateEventW, WaitForSingleObject,
+        },
     },
 };
 
@@ -381,9 +383,7 @@ impl AudioEngine for WasapiEngine {
     }
 
     fn take_peaks(&self) -> (f32, f32) {
-        self.running
-            .as_ref()
-            .map_or((0.0, 0.0), |r| (take_peak(&r.shared.peak_in), take_peak(&r.shared.peak_out)))
+        self.running.as_ref().map_or((0.0, 0.0), |r| (take_peak(&r.shared.peak_in), take_peak(&r.shared.peak_out)))
     }
 
     fn set_sources(&mut self, sources: &[SourceSpec]) -> Vec<AudioError> {
@@ -409,11 +409,14 @@ impl AudioEngine for WasapiEngine {
                 }
                 None => match LoopbackCapture::open(s.pid) {
                     Ok(capture) => {
-                        let source = LiveSource { pid: s.pid, level: s.level, capture, queue: SourceQueue::new(), dead: false };
+                        let source =
+                            LiveSource { pid: s.pid, level: s.level, capture, queue: SourceQueue::new(), dead: false };
                         let _ = running.msgs.send(Msg::Add(Box::new(source)));
                         self.open.insert(s.pid, s.level);
                     }
-                    Err(e) => problems.push(AudioError::Unavailable(format!("Couldn't hear {} for the call: {e}", s.key))),
+                    Err(e) => {
+                        problems.push(AudioError::Unavailable(format!("Couldn't hear {} for the call: {e}", s.key)))
+                    }
                 },
             }
         }

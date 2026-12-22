@@ -106,7 +106,9 @@ fn external_default_change_is_noticed() {
     let mut other = backend();
     let s = watcher.snapshot().unwrap();
     let mics: Vec<_> = s.devices.iter().filter(|d| d.flow == Flow::Capture && d.state == DeviceState::Active).collect();
-    let (Some(original), Some(target)) = (mics.iter().find(|d| d.default_comms), mics.iter().find(|d| !d.default_comms)) else {
+    let (Some(original), Some(target)) =
+        (mics.iter().find(|d| d.default_comms), mics.iter().find(|d| !d.default_comms))
+    else {
         eprintln!("need two microphones; skipping");
         return;
     };

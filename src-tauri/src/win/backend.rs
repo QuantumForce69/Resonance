@@ -5,8 +5,9 @@ use windows::Win32::Foundation::S_OK;
 use windows::Win32::Media::Audio::{
     eCapture, eCommunications, eConsole, eMultimedia, eRender, AudioSessionStateActive, AudioSessionStateExpired,
     Endpoints::{IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioMeterInformation},
-    IAudioSessionControl, IAudioSessionControl2, IAudioSessionEvents, IAudioSessionNotification, IAudioSessionManager2, IAudioVolumeLevel, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume,
-    DEVICE_STATE, DEVICE_STATE_ACTIVE, DEVICE_STATE_UNPLUGGED,
+    IAudioSessionControl, IAudioSessionControl2, IAudioSessionEvents, IAudioSessionManager2, IAudioSessionNotification,
+    IAudioVolumeLevel, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume, DEVICE_STATE, DEVICE_STATE_ACTIVE,
+    DEVICE_STATE_UNPLUGGED,
 };
 use windows::Win32::System::Com::CLSCTX_ALL;
 
@@ -136,10 +137,7 @@ impl WasapiBackend {
     }
 
     fn endpoint(&self, id: &str) -> Result<&Endpoint> {
-        self.endpoints
-            .iter()
-            .find(|e| e.id == id)
-            .ok_or_else(AudioError::device_gone)
+        self.endpoints.iter().find(|e| e.id == id).ok_or_else(AudioError::device_gone)
     }
 
     fn endpoint_volume(&self, id: &str) -> Result<IAudioEndpointVolume> {
@@ -190,7 +188,9 @@ impl WasapiBackend {
         let mut endpoints = Vec::new();
         for (flow, edf) in [(Flow::Render, eRender), (Flow::Capture, eCapture)] {
             unsafe {
-                let coll = self.enumerator.EnumAudioEndpoints(edf, DEVICE_STATE(DEVICE_STATE_ACTIVE.0 | DEVICE_STATE_UNPLUGGED.0))?;
+                let coll = self
+                    .enumerator
+                    .EnumAudioEndpoints(edf, DEVICE_STATE(DEVICE_STATE_ACTIVE.0 | DEVICE_STATE_UNPLUGGED.0))?;
                 for i in 0..coll.GetCount()? {
                     let device = coll.Item(i)?;
                     let id = device_id(&device)?;
@@ -448,19 +448,18 @@ impl AudioBackend for WasapiBackend {
     }
 
     fn set_mic_boost(&mut self, id: &str, db: f32) -> Result<()> {
-        let level =
-            self.boost_level(id)?.ok_or_else(AudioError::no_boost)?;
+        let level = self.boost_level(id)?.ok_or_else(AudioError::no_boost)?;
         boost::write(&level, db)?;
         self.changes.mark_dirty();
         Ok(())
     }
 
     fn peaks(&mut self, mic_device_id: Option<&str>) -> Peaks {
-        let sessions =
-            self.sessions
-                .iter()
-                .map(|(id, h)| (id.clone(), if h.active { unsafe { h.meter.GetPeakValue() }.unwrap_or(0.0) } else { 0.0 }))
-                .collect();
+        let sessions = self
+            .sessions
+            .iter()
+            .map(|(id, h)| (id.clone(), if h.active { unsafe { h.meter.GetPeakValue() }.unwrap_or(0.0) } else { 0.0 }))
+            .collect();
         let master = self.master_meter.as_ref().and_then(|m| unsafe { m.GetPeakValue() }.ok()).unwrap_or(0.0);
         let mic = match mic_device_id {
             None => {

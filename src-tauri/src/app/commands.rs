@@ -34,7 +34,8 @@ pub async fn get_app_icon(cache: State<'_, IconCache>, exe_path: String) -> Resu
         return Ok(hit);
     }
     let path = exe_path.clone();
-    let icon = tauri::async_runtime::spawn_blocking(move || crate::win::exe_icon_png_base64(&path)).await.unwrap_or(None);
+    let icon =
+        tauri::async_runtime::spawn_blocking(move || crate::win::exe_icon_png_base64(&path)).await.unwrap_or(None);
     if let Ok(mut c) = cache.0.lock() {
         c.insert(exe_path, icon.clone());
     }
@@ -69,7 +70,9 @@ pub async fn headset_command(
 }
 
 #[tauri::command]
-pub async fn get_headset(headset: State<'_, crate::headset::HeadsetHandle>) -> Result<crate::headset::model::HeadsetState> {
+pub async fn get_headset(
+    headset: State<'_, crate::headset::HeadsetHandle>,
+) -> Result<crate::headset::model::HeadsetState> {
     headset.state().await
 }
 
@@ -97,7 +100,11 @@ pub async fn save_profile(
 }
 
 #[tauri::command]
-pub async fn update_profile(worker: State<'_, WorkerHandle>, headset: State<'_, HeadsetHandle>, id: String) -> Result<()> {
+pub async fn update_profile(
+    worker: State<'_, WorkerHandle>,
+    headset: State<'_, HeadsetHandle>,
+    id: String,
+) -> Result<()> {
     let snapshot = headset_part(&headset).await;
     worker.command(Command::UpdateProfile { id, headset: snapshot }).await
 }
@@ -110,7 +117,8 @@ pub async fn apply_profile(
     headset: State<'_, HeadsetHandle>,
     id: String,
 ) -> Result<()> {
-    let parts = worker.state().await?.profiles.into_iter().find(|p| p.id == id).map(|p| p.parts.headphones).unwrap_or_default();
+    let parts =
+        worker.state().await?.profiles.into_iter().find(|p| p.id == id).map(|p| p.parts.headphones).unwrap_or_default();
     worker.command(Command::ApplyProfile { id }).await?;
     if parts.is_empty() {
         return Ok(());
@@ -119,11 +127,19 @@ pub async fn apply_profile(
     worker.state().await?;
     let connected = headset.state().await.ok().filter(|s| s.connection == Connection::Connected).and_then(|s| s.model);
     let Some(model) = connected else {
-        push_notice(&app, AudioError::Unavailable("The headphones aren't connected, so their profile settings weren't applied".into()));
+        push_notice(
+            &app,
+            AudioError::Unavailable(
+                "The headphones aren't connected, so their profile settings weren't applied".into(),
+            ),
+        );
         return Ok(());
     };
     let Some(part) = parts.into_iter().find(|p| p.model == model) else {
-        let message = format!("This profile has no {} settings. To add them, set up the headphones and choose Update", model.label());
+        let message = format!(
+            "This profile has no {} settings. To add them, set up the headphones and choose Update",
+            model.label()
+        );
         push_notice(&app, AudioError::Unavailable(message));
         return Ok(());
     };

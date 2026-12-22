@@ -42,7 +42,10 @@ enum Msg {
     GetState(oneshot::Sender<UiState>),
     SetMetering(bool),
     /// `sent` lets the worker drop restarts that a restart finishing after they were asked for already covered.
-    Restart { sent: Instant, reply: Option<Reply> },
+    Restart {
+        sent: Instant,
+        reply: Option<Reply>,
+    },
     Shutdown(Option<mpsc::Sender<()>>),
 }
 
@@ -436,7 +439,8 @@ mod tests {
     fn emits_initial_state_and_mic_status() {
         let dir = tempfile::tempdir().unwrap();
         let (tx, rx) = mpsc::channel();
-        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(dir.path().join("s.json")), TestSink(tx));
+        let h =
+            spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(dir.path().join("s.json")), TestSink(tx));
         assert_eq!(wait_for(&rx, "state"), "state apps=1");
         assert_eq!(wait_for(&rx, "mic"), "mic false");
         h.shutdown();
@@ -483,7 +487,8 @@ mod tests {
     fn meters_flow_only_while_metering_is_on() {
         let dir = tempfile::tempdir().unwrap();
         let (tx, rx) = mpsc::channel();
-        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(dir.path().join("s.json")), TestSink(tx));
+        let h =
+            spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(dir.path().join("s.json")), TestSink(tx));
         wait_for(&rx, "state");
         std::thread::sleep(Duration::from_millis(200));
         assert!(rx.try_iter().all(|m| !m.starts_with("meters")));

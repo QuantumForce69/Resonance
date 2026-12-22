@@ -19,7 +19,10 @@ use crate::{
     error::{AudioError, Result},
     headset::{
         device::{HeadsetConnector, HeadsetDevice},
-        model::{change_failed, unsupported, AmbientMode, AmbientSound, Battery, Connection, HeadsetCommand, HeadsetModel, HeadsetState},
+        model::{
+            change_failed, unsupported, AmbientMode, AmbientSound, Battery, Connection, HeadsetCommand, HeadsetModel,
+            HeadsetState,
+        },
     },
 };
 
@@ -33,13 +36,17 @@ pub struct SonyConnector;
 
 #[async_trait]
 impl HeadsetConnector for SonyConnector {
-    async fn connect(&self, _output: Option<HeadsetModel>) -> std::result::Result<Option<Arc<dyn HeadsetDevice>>, String> {
+    async fn connect(
+        &self,
+        _output: Option<HeadsetModel>,
+    ) -> std::result::Result<Option<Arc<dyn HeadsetDevice>>, String> {
         let opened = tokio::task::spawn_blocking(|| {
             socket::find_connected(MODEL_NAME).map(|(name, address)| (name, socket::open(address)))
         });
         let Some((name, pipe)) = opened.await.map_err(|e| e.to_string())? else { return Ok(None) };
         let pipe = pipe.map_err(|e| e.to_string())?;
-        let device = timeout(SETUP_TIMEOUT, SonyDevice::open(name, pipe)).await.map_err(|_| "setup timed out".to_string())??;
+        let device =
+            timeout(SETUP_TIMEOUT, SonyDevice::open(name, pipe)).await.map_err(|_| "setup timed out".to_string())??;
         Ok(Some(device))
     }
 }
@@ -74,7 +81,8 @@ impl SonyDevice {
             return Err(format!("unexpected headphone model {model:?}"));
         }
         let firmware = parse_text(&link.request(&Allowed::get_firmware()).await.map_err(err)?);
-        let functions = parse_functions(&link.request(&Allowed::get_functions()).await.map_err(err)?).unwrap_or_default();
+        let functions =
+            parse_functions(&link.request(&Allowed::get_functions()).await.map_err(err)?).unwrap_or_default();
         tracing::info!("{MODEL_NAME} firmware {firmware:?}, {} features", functions.len());
 
         let mut state = HeadsetState::with_connection(Connection::Connected);
@@ -87,7 +95,13 @@ impl SonyDevice {
             changes: watch::channel(()).0,
             status: watch::channel(ConnectionStatus::Connected).0,
         });
-        let mut actor = Actor { link, shared: shared.clone(), noise: None, for_ambient: None, has_battery: functions.contains(&FN_BATTERY) };
+        let mut actor = Actor {
+            link,
+            shared: shared.clone(),
+            noise: None,
+            for_ambient: None,
+            has_battery: functions.contains(&FN_BATTERY),
+        };
         if functions.contains(&FN_NOISE_CONTROL) {
             let reply = actor.link.request(&Allowed::get_noise()).await.map_err(err)?;
             actor.apply(&reply);
@@ -248,7 +262,9 @@ impl Actor {
             Some(n) if n.mode == wanted.mode => {
                 Err(AudioError::Unavailable("The headphones didn't keep that setting. Try again".into()))
             }
-            _ => Err(AudioError::Unavailable("The headphones didn't switch. Try again while you're wearing them".into())),
+            _ => {
+                Err(AudioError::Unavailable("The headphones didn't switch. Try again while you're wearing them".into()))
+            }
         })
     }
 }
@@ -272,7 +288,10 @@ mod tests {
         assert_eq!(s.firmware.as_deref(), Some("3.1.5"));
         assert_eq!(s.battery, Some(Battery { level: 56, max: 100, charging: Some(false) }));
         assert_eq!(s.ambient_mode, Some(AmbientMode::NoiseCanceling));
-        assert_eq!(s.ambient, Some(AmbientSound { level: 20, max_level: 20, auto_level: false, focus_on_voice: false }));
+        assert_eq!(
+            s.ambient,
+            Some(AmbientSound { level: 20, max_level: 20, auto_level: false, focus_on_voice: false })
+        );
         assert!(s.can_power_off && s.eq.is_none() && s.nc_mode.is_none());
     }
 
@@ -293,7 +312,10 @@ mod tests {
         assert_eq!(d.state().ambient.unwrap().level, 7);
         d.execute(&HeadsetCommand::SetAmbientMode { mode: AmbientMode::Transparency }).await.unwrap();
         assert_eq!(fake.last_command(), [0x68, 0x19, 0x01, 1, 1, 1, 7, 1, 0]);
-        assert_eq!(d.state().ambient, Some(AmbientSound { level: 7, max_level: 20, auto_level: true, focus_on_voice: true }));
+        assert_eq!(
+            d.state().ambient,
+            Some(AmbientSound { level: 7, max_level: 20, auto_level: true, focus_on_voice: true })
+        );
         d.execute(&HeadsetCommand::SetAmbientMode { mode: AmbientMode::Normal }).await.unwrap();
         assert_eq!(d.state().ambient_mode, Some(AmbientMode::Normal));
     }

@@ -91,7 +91,9 @@ pub enum Connection {
     Connecting,
     Connected,
     NotFound,
-    Disconnected { retry_in_secs: u32 },
+    Disconnected {
+        retry_in_secs: u32,
+    },
     /// Turned off from Resonance; it reconnects when they're turned back on.
     SwitchedOff,
 }

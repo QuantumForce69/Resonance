@@ -1,6 +1,8 @@
 use windows::Win32::{
     Devices::FunctionDiscovery::PKEY_Device_FriendlyName,
-    Media::Audio::{Endpoints::IAudioEndpointVolume, EDataFlow, ERole, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator},
+    Media::Audio::{
+        EDataFlow, ERole, Endpoints::IAudioEndpointVolume, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator,
+    },
     System::Com::{CoCreateInstance, StructuredStorage::PropVariantToStringAlloc, CLSCTX_ALL, STGM_READ},
 };
 

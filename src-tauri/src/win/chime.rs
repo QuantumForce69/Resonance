@@ -20,6 +20,9 @@ mod tests {
     #[test]
     fn the_chime_is_a_complete_wav_file() {
         let size = u32::from_le_bytes(super::CHIME[4..8].try_into().unwrap()) as usize;
-        assert_eq!((&super::CHIME[..4], &super::CHIME[8..12], size + 8), (&b"RIFF"[..], &b"WAVE"[..], super::CHIME.len()));
+        assert_eq!(
+            (&super::CHIME[..4], &super::CHIME[8..12], size + 8),
+            (&b"RIFF"[..], &b"WAVE"[..], super::CHIME.len())
+        );
     }
 }

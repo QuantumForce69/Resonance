@@ -28,7 +28,10 @@ pub trait HeadsetDevice: Send + Sync {
 /// Windows plays through, if it's one Resonance can control.
 #[async_trait]
 pub trait HeadsetConnector: Send + Sync {
-    async fn connect(&self, output: Option<HeadsetModel>) -> std::result::Result<Option<Arc<dyn HeadsetDevice>>, String>;
+    async fn connect(
+        &self,
+        output: Option<HeadsetModel>,
+    ) -> std::result::Result<Option<Arc<dyn HeadsetDevice>>, String>;
 }
 
 /// A Space One, through openscq30-lib.
@@ -59,9 +62,6 @@ impl HeadsetDevice for LibDevice {
 
     async fn execute(&self, cmd: &HeadsetCommand) -> Result<()> {
         let values = command_values(cmd, &self.state())?;
-        self.device
-            .set_setting_values(values)
-            .await
-            .map_err(change_failed)
+        self.device.set_setting_values(values).await.map_err(change_failed)
     }
 }

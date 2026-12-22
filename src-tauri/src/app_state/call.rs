@@ -49,8 +49,11 @@ impl<B: AudioBackend> AppCore<B> {
             .filter_map(|a| Some((a.key.clone(), a.pids.clone(), a.send?)))
             .filter(|(_, pids, _)| !pids.is_empty())
             .collect();
-        let parents =
-            if sent.iter().any(|(_, pids, _)| pids.len() > 1) { self.backend.process_parents() } else { HashMap::new() };
+        let parents = if sent.iter().any(|(_, pids, _)| pids.len() > 1) {
+            self.backend.process_parents()
+        } else {
+            HashMap::new()
+        };
         sent.into_iter()
             .flat_map(|(key, pids, level)| {
                 root_pids(&pids, &parents).into_iter().map(move |pid| SourceSpec { key: key.clone(), pid, level })

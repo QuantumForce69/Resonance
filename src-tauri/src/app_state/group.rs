@@ -73,9 +73,7 @@ pub fn group_sessions(sessions: &[RawSession]) -> Vec<App> {
             a
         })
         .collect();
-    apps.sort_by(|a, b| {
-        a.is_system.cmp(&b.is_system).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-    });
+    apps.sort_by(|a, b| a.is_system.cmp(&b.is_system).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
     apps
 }
 
