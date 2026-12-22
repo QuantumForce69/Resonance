@@ -1,14 +1,19 @@
 import { useBootstrap } from "./lib/bootstrap";
 import { useStore } from "./lib/store";
 import { useTheme } from "./lib/theme";
+import { BatteryAlertPopup } from "./views/BatteryAlertPopup";
 import { Flyout } from "./views/Flyout";
 import { MainWindow } from "./views/MainWindow";
 
-const isFlyout = new URLSearchParams(window.location.search).get("view") === "flyout";
+const view = new URLSearchParams(window.location.search).get("view");
 
-export function App() {
+function MixerWindow() {
   useBootstrap();
   const state = useStore((s) => s.state);
-  useTheme(state);
-  return isFlyout ? <Flyout /> : <MainWindow />;
+  useTheme(state?.ui.theme ?? "system");
+  return view === "flyout" ? <Flyout /> : <MainWindow />;
+}
+
+export function App() {
+  return view === "alert" ? <BatteryAlertPopup /> : <MixerWindow />;
 }

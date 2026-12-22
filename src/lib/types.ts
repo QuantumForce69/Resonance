@@ -44,10 +44,24 @@ export interface MicConfig {
   mode: HotkeyMode;
 }
 
+export interface BatteryAlert {
+  enabled: boolean;
+  percent: number;
+  chime: boolean;
+}
+
+/** What the low battery popup shows. */
+export interface BatteryAlertView {
+  name: string;
+  percent: number;
+  theme: Theme;
+}
+
 export interface UiSettings {
   theme: Theme;
   startMinimized: boolean;
   autoRestartAudio: boolean;
+  batteryAlert: BatteryAlert;
   onboarded: boolean;
 }
 

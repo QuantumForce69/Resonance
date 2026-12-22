@@ -359,7 +359,36 @@ input {
   background: transparent;
 }
 
+/* ---------- Low battery popup ---------- */
+/* As long as ALERT_MS in BatteryAlertPopup.tsx. */
+.battery-alert {
+  animation: alert-slide 5.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.battery-alert-time {
+  transform-origin: left;
+  animation: alert-time 5.5s linear both;
+}
+@keyframes alert-slide {
+  0%,
+  100% {
+    transform: translateY(calc(100% + 12px));
+  }
+  8%,
+  92% {
+    transform: none;
+  }
+}
+@keyframes alert-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .battery-alert,
+  .battery-alert-time {
+    animation: none;
+  }
   * {
     transition: none !important;
   }
