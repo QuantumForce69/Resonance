@@ -4,7 +4,7 @@ import { run, setAppSend, toggleAppMute, toggleAppSend } from "../lib/store";
 import type { App } from "../lib/types";
 import { AppIcon } from "../components/AppIcon";
 import { DbScale } from "../components/DbScale";
-import { DeviceSelect } from "../components/DeviceSelect";
+import { DeviceSelect } from "./DeviceSelect";
 import { Knob } from "../components/Knob";
 import { Meter } from "../components/Meter";
 import { MuteButton } from "../components/MuteButton";

@@ -8,7 +8,7 @@ import { DevicePicker } from "../components/DevicePicker";
 import { Knob } from "../components/Knob";
 import { LabelledSlider } from "../components/LabelledSlider";
 import { Meter } from "../components/Meter";
-import { StageModule } from "../components/StageModule";
+import { StageModule } from "./StageModule";
 import { Banner, Toggle } from "../components/ui";
 import { CallMix } from "./CallMix";
 

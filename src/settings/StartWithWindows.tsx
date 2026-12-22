@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getAutostart, setAutostart } from "../lib/api";
 import { errorMessage, useStore } from "../lib/store";
-import { Toggle } from "./ui";
+import { Toggle } from "../components/ui";
 
 /** Switch for the Windows start-up entry; reads the real state, reverts if Windows refuses. */
 export function StartWithWindows() {

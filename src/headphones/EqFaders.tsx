@@ -1,5 +1,5 @@
 import type { HeadsetEq } from "../lib/types";
-import { Slider } from "./Slider";
+import { Slider } from "../components/Slider";
 
 export function formatHz(hz: number): string {
   return hz >= 1000 ? `${hz / 1000}k` : `${hz}`;

@@ -1,6 +1,6 @@
 import { run } from "../lib/store";
 import type { Device } from "../lib/types";
-import { Segmented } from "./ui";
+import { Segmented } from "../components/ui";
 
 /** Detent angles for up to four positions, sweeping 270° from bottom-left to bottom-right. */
 const ANGLES = [-135, -45, 45, 135];

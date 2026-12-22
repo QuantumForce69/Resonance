@@ -1,13 +1,13 @@
 import { Mic, MicOff } from "lucide-react";
 import { defaultMic, run, saveMicConfig, toggleMicMute } from "../lib/store";
 import type { UiState } from "../lib/types";
-import { BoostKnob } from "../components/BoostKnob";
+import { BoostKnob } from "./BoostKnob";
 import { DbScale } from "../components/DbScale";
 import { DevicePicker } from "../components/DevicePicker";
-import { HotkeyRecorder } from "../components/HotkeyRecorder";
+import { HotkeyRecorder } from "./HotkeyRecorder";
 import { LabelledSlider } from "../components/LabelledSlider";
 import { Meter } from "../components/Meter";
-import { ModeSwitch } from "../components/ModeSwitch";
+import { ModeSwitch } from "./ModeSwitch";
 import { Banner, Field, Panel, ViewHeader } from "../components/ui";
 import { isProcessed, pct } from "../lib/processing";
 import { ProcessingPanel } from "./ProcessingPanel";

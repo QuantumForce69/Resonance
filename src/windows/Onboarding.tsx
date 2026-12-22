@@ -3,7 +3,7 @@ import { openVbCable } from "../lib/api";
 import { defaultMic, finishOnboarding, inputs, run, setProcessing } from "../lib/store";
 import type { UiState } from "../lib/types";
 import { DevicePicker } from "../components/DevicePicker";
-import { StartWithWindows } from "../components/StartWithWindows";
+import { StartWithWindows } from "../settings/StartWithWindows";
 import { Banner, Field, Logo, Toggle } from "../components/ui";
 
 const PRIMARY = "key mic-live text-lilac h-9 px-4 text-[13px]";

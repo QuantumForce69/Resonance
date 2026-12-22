@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { Toggle } from "./ui";
+import { Toggle } from "../components/ui";
 
 interface Props {
   title: string;

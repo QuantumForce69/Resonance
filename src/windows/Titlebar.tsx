@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Minus, Square, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { defaultMic, useStore } from "../lib/store";
-import { MicKey } from "../components/MicKey";
+import { MicKey } from "../mic/MicKey";
 import { Logo } from "../components/ui";
 
 export type View = "mixer" | "devices" | "mic" | "headphones" | "profiles" | "settings";

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { formatHotkey } from "../lib/hotkey";
 import { saveMicConfig } from "../lib/store";
 import type { MicConfig } from "../lib/types";
-import { Keycaps } from "./ui";
+import { Keycaps } from "../components/ui";
 
 export function HotkeyRecorder({ config }: { config: MicConfig }) {
   const [recording, setRecording] = useState(false);

@@ -3,7 +3,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { restartAudio } from "../lib/api";
 import { run } from "../lib/store";
 import type { Theme, UiState } from "../lib/types";
-import { StartWithWindows } from "../components/StartWithWindows";
+import { StartWithWindows } from "./StartWithWindows";
 import { Field, Panel, Segmented, Toggle, ViewHeader } from "../components/ui";
 
 const THEMES: { value: Theme; label: string }[] = [

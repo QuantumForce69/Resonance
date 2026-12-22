@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Headphones } from "lucide-react";
-import { BatteryGauge } from "../components/BatteryGauge";
+import { BatteryGauge } from "./BatteryGauge";
 import { closeBatteryAlert, getBatteryAlert, onBatteryAlert } from "../lib/api";
 import { useTheme } from "../lib/theme";
 import type { BatteryAlertView } from "../lib/types";

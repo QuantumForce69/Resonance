@@ -1,7 +1,7 @@
 import { toggleMicMute } from "../lib/store";
 import type { Device } from "../lib/types";
-import { Meter } from "./Meter";
-import { Badge, Keycaps } from "./ui";
+import { Meter } from "../components/Meter";
+import { Badge, Keycaps } from "../components/ui";
 
 /** The always-visible mic key: violet glow when live, lit coral when muted. */
 export function MicKey({

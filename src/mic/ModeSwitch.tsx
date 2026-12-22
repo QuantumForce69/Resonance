@@ -1,5 +1,5 @@
 import type { HotkeyMode } from "../lib/types";
-import { LeverSwitch } from "./LeverSwitch";
+import { LeverSwitch } from "../components/LeverSwitch";
 
 const MODES: { value: HotkeyMode; label: string }[] = [
   { value: "toggle", label: "Toggle" },

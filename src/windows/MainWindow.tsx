@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useStore } from "../lib/store";
 import { useRestartShortcut } from "../lib/useRestartShortcut";
-import { Toasts } from "../components/Toasts";
-import { DevicesView } from "./DevicesView";
-import { HeadphonesView } from "./HeadphonesView";
-import { MicView } from "./MicView";
-import { MixerView } from "./MixerView";
+import { Toasts } from "./Toasts";
+import { DevicesView } from "../devices/DevicesView";
+import { HeadphonesView } from "../headphones/HeadphonesView";
+import { MicView } from "../mic/MicView";
+import { MixerView } from "../mixer/MixerView";
 import { Onboarding } from "./Onboarding";
-import { ProfilesView } from "./ProfilesView";
-import { SettingsView } from "./SettingsView";
+import { ProfilesView } from "../profiles/ProfilesView";
+import { SettingsView } from "../settings/SettingsView";
 import { Titlebar, type View } from "./Titlebar";
 
 export function MainWindow() {

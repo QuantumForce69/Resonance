@@ -1,7 +1,7 @@
 import { ambientOptions, batteryText, connectionLabel, isConnected } from "../lib/headset";
 import { runHeadset, useStore } from "../lib/store";
 import { BatteryGauge } from "./BatteryGauge";
-import { LeverSwitch } from "./LeverSwitch";
+import { LeverSwitch } from "../components/LeverSwitch";
 
 /** Tray-flyout strip: headphone name, battery and the ambient-mode lever. */
 export function HeadsetStrip() {

@@ -6,15 +6,15 @@ import { formatDb } from "../lib/levels";
 import { isProcessed } from "../lib/processing";
 import { useRestartShortcut } from "../lib/useRestartShortcut";
 import { defaultMic, defaultOutput, run, toggleDeviceMute, useStore } from "../lib/store";
-import { AppRow } from "../components/AppRow";
-import { HeadsetStrip } from "../components/HeadsetStrip";
+import { AppRow } from "../mixer/AppRow";
+import { HeadsetStrip } from "../headphones/HeadsetStrip";
 import { DbScale } from "../components/DbScale";
 import { Meter } from "../components/Meter";
-import { MicKey } from "../components/MicKey";
+import { MicKey } from "../mic/MicKey";
 import { MuteButton } from "../components/MuteButton";
-import { ProfileBar } from "../components/ProfileBar";
+import { ProfileBar } from "../profiles/ProfileBar";
 import { Slider } from "../components/Slider";
-import { Toasts } from "../components/Toasts";
+import { Toasts } from "./Toasts";
 
 export function Flyout() {
   useRestartShortcut();

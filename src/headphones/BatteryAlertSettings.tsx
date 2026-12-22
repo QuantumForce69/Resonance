@@ -2,8 +2,8 @@ import { testBatteryAlert } from "../lib/api";
 import { batteryAlertStep } from "../lib/headset";
 import { attempt, run, useStore } from "../lib/store";
 import type { Battery, BatteryAlert } from "../lib/types";
-import { Slider } from "./Slider";
-import { ToggleRow } from "./ui";
+import { Slider } from "../components/Slider";
+import { ToggleRow } from "../components/ui";
 
 const MIN = 5;
 const MAX = 50;

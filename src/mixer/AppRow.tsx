@@ -1,10 +1,10 @@
 import { formatDb } from "../lib/levels";
 import { run, toggleAppMute } from "../lib/store";
 import type { App } from "../lib/types";
-import { AppIcon } from "./AppIcon";
-import { Meter } from "./Meter";
-import { MuteButton } from "./MuteButton";
-import { Slider } from "./Slider";
+import { AppIcon } from "../components/AppIcon";
+import { Meter } from "../components/Meter";
+import { MuteButton } from "../components/MuteButton";
+import { Slider } from "../components/Slider";
 
 export function AppRow({ app }: { app: App }) {
   return (

@@ -1,9 +1,9 @@
 import { useBootstrap } from "./lib/bootstrap";
 import { useStore } from "./lib/store";
 import { useTheme } from "./lib/theme";
-import { BatteryAlertPopup } from "./views/BatteryAlertPopup";
-import { Flyout } from "./views/Flyout";
-import { MainWindow } from "./views/MainWindow";
+import { BatteryAlertPopup } from "./headphones/BatteryAlertPopup";
+import { Flyout } from "./windows/Flyout";
+import { MainWindow } from "./windows/MainWindow";
 
 const view = new URLSearchParams(window.location.search).get("view");
 
