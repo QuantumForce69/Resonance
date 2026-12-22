@@ -359,7 +359,40 @@ input {
   background: transparent;
 }
 
+/* ---------- Low battery popup ---------- */
+/* The card floats, so its window has no background. index.html sets the attribute before the first paint.
+   BatteryAlertPopup.tsx sets how long the animations last. */
+html[data-view="alert"] body {
+  background: transparent;
+}
+.battery-alert {
+  animation: alert-slide cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.battery-alert-time {
+  transform-origin: left;
+  animation: alert-time linear both;
+}
+@keyframes alert-slide {
+  0%,
+  100% {
+    transform: translateY(calc(100% + 12px));
+  }
+  8%,
+  92% {
+    transform: none;
+  }
+}
+@keyframes alert-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .battery-alert,
+  .battery-alert-time {
+    animation: none;
+  }
   * {
     transition: none !important;
   }

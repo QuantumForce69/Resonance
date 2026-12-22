@@ -42,7 +42,8 @@ export function errorMessage(e: unknown): string {
   return "Something went wrong";
 }
 
-async function attempt(action: () => Promise<unknown>): Promise<boolean> {
+/** Runs an action; failures become toasts. */
+export async function attempt(action: () => Promise<unknown>): Promise<boolean> {
   try {
     await action();
     return true;

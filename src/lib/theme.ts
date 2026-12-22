@@ -1,11 +1,9 @@
 import { useEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { UiState } from "./types";
+import type { Theme } from "./types";
 
 /** Applies light/dark (system or forced). The brand violet accent is fixed by design. */
-export function useTheme(state: UiState | null) {
-  const pref = state?.ui.theme ?? "system";
-
+export function useTheme(pref: Theme) {
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {

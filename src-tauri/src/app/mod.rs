@@ -1,3 +1,4 @@
+mod alert;
 mod commands;
 mod control;
 mod hotkeys;
@@ -33,8 +34,10 @@ pub fn run() {
         .manage(sink::Notices::default())
         .manage(wnd::VisibleWindows::default())
         .manage(control::MicStatus::default())
+        .manage(alert::BatteryAlerts::default())
         .setup(move |app| {
             let handle = app.handle().clone();
+            app.state::<alert::BatteryAlerts>().configure(&initial.ui);
             // Managed first, so the worker's very first state can tell it which headset Windows plays through.
             let (headset, inbox) = crate::headset::HeadsetHandle::channel();
             app.manage(headset);
@@ -95,6 +98,9 @@ pub fn run() {
             commands::show_main,
             commands::headset_command,
             commands::get_headset,
+            commands::get_battery_alert,
+            commands::close_battery_alert,
+            commands::test_battery_alert,
             commands::open_vb_cable,
             commands::save_profile,
             commands::update_profile,

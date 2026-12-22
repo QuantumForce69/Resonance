@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { CmdError, Command, MeterFrame, MicConfig, PartChoice, UiState } from "./types";
+import type { BatteryAlertView, CmdError, Command, MeterFrame, MicConfig, PartChoice, UiState } from "./types";
 
 export const send = (cmd: Command) => invoke<void>("command", { cmd });
 export const getState = () => invoke<UiState>("get_state");
@@ -26,5 +26,10 @@ export const sendHeadset = (cmd: HeadsetCommand) => invoke<void>("headset_comman
 export const getHeadset = () => invoke<HeadsetState>("get_headset");
 export const onHeadset = (cb: (h: HeadsetState) => void): Promise<UnlistenFn> =>
   listen<HeadsetState>("headset", (e) => cb(e.payload));
+
+export const getBatteryAlert = () => invoke<BatteryAlertView | null>("get_battery_alert");
+export const closeBatteryAlert = (id: number) => invoke<void>("close_battery_alert", { id });
+export const testBatteryAlert = () => invoke<void>("test_battery_alert");
+export const onBatteryAlert = (cb: () => void): Promise<UnlistenFn> => listen("battery-alert", () => cb());
 
 export const restartAudio = () => invoke<void>("restart_audio");

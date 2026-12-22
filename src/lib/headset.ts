@@ -22,6 +22,12 @@ export function batteryText(b: Battery): string {
   return b.max === 100 ? `${b.level}%` : `${b.level} of ${b.max}`;
 }
 
+/** The level a low battery alert really comes at: headphones that report in steps round it up to their next one. */
+export function batteryAlertStep(percent: number, battery: Battery | null): number {
+  const max = battery?.max ?? 100;
+  return Math.round((Math.ceil((percent * max) / 100) * 100) / max);
+}
+
 export const LEVEL_OPTIONS = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }));
 
 export function isConnected(h: HeadsetState | null): boolean {

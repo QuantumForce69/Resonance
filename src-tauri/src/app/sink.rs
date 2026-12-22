@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::{control::MicStatus, tray, wnd::VisibleWindows};
+use super::{alert, control::MicStatus, tray, wnd::VisibleWindows};
 use crate::{
     error::{AudioError, Result},
     headset::{
@@ -39,6 +39,7 @@ impl EventSink for TauriSink {
         if let Some(headset) = self.app.try_state::<HeadsetHandle>() {
             headset.set_output(output_headset(&state.devices));
         }
+        self.app.state::<alert::BatteryAlerts>().configure(&state.ui);
         let _ = self.app.emit("state", state);
     }
 
@@ -81,6 +82,7 @@ pub struct HeadsetEvents {
 impl crate::headset::HeadsetSink for HeadsetEvents {
     fn state(&self, state: &crate::headset::model::HeadsetState) {
         let _ = self.app.emit("headset", state);
+        alert::on_headset(&self.app, state);
     }
 
     fn notice(&self, error: AudioError) {

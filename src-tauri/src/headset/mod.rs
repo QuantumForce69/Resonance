@@ -1,3 +1,4 @@
+pub mod alert;
 pub mod connector;
 pub mod device;
 #[cfg(test)]

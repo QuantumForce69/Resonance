@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Resonance windows",
-  "windows": ["main", "flyout"],
+  "windows": ["main", "flyout", "alert"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
