@@ -119,3 +119,17 @@ Wear the headphones, connected to this PC, with Sound Connect closed on the phon
       to both.
 - [ ] Open Sound Connect on the phone while Resonance is connected. Note whether it can still control the headphones, and
       correct the README if it can.
+
+## Low battery alert
+
+- [ ] Headphones → Battery: **Low battery alert** is off at first. Turning it on shows the slider, the chime switch and
+      the test button. All of them keep their values after quitting and reopening Resonance.
+- [ ] **Show a test alert** slides a popup up in the bottom right of the main screen, above the taskbar. It leaves after
+      about 5 seconds.
+- [ ] While typing in another app, a test alert doesn't interrupt the typing, and clicks go through the popup.
+- [ ] With the chime on, the test alert plays it once at a comfortable volume. Resonance doesn't appear in its own mixer.
+- [ ] The popup follows the light and dark theme.
+- [ ] Set the level just above the current battery. The alert appears by itself at the next battery change, once, with
+      no Resonance window open.
+- [ ] Plugging the headphones in to charge and unplugging them below the level brings the alert again.
+- [ ] The popup shows over a game in borderless mode.

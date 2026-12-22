@@ -56,6 +56,7 @@ interface, and it stays out of the way: in the tray it uses about **1 % of one C
   firmware and serial number.
 - Sony **WH-1000XM6**: noise cancelling / ambient sound / off, ambient level, automatic level, focus on voice, battery
   percentage and power off.
+- **Low battery alert**: a small popup in the corner of the screen at the level you choose, with an optional chime.
 - With both connected, Resonance controls the one Windows plays through.
 
 ### 🗂️ Profiles
