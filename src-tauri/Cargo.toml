@@ -5,7 +5,6 @@ edition = "2021"
 
 [lib]
 name = "resonance_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -19,8 +18,8 @@ serde_json = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["sync", "rt-multi-thread", "macros", "time", "net", "io-util"] }
 async-trait = "0.1"
-macaddr = "1"
-openscq30-lib = { git = "https://github.com/oppzippy/OpenSCQ30", tag = "v2.12.0" }
+# OpenSCQ30 v2.12.0 with fixes for the Space One; see vendor/openscq30/RESONANCE-PATCHES.md.
+openscq30-lib = { path = "../vendor/openscq30/lib" }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
@@ -57,5 +56,7 @@ windows = { version = "0.62", features = [
 tempfile = "3"
 tokio = { version = "1", features = ["test-util"] }
 
-[patch."https://github.com/oppzippy/OpenSCQ30"]
-openscq30-lib = { path = "../vendor/openscq30/lib" }
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
