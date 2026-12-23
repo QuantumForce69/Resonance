@@ -89,7 +89,6 @@
 
   /* ---------- Surfaces ---------- */
   .console {
-    border-radius: 12px;
     background: var(--console);
     box-shadow: none;
   }
@@ -165,6 +164,9 @@
   .key:not(.key-lit, .key-danger):hover {
     background: var(--slot);
   }
+  .bg-raised > .key:not(:hover) {
+    background: var(--console);
+  }
   .key-danger {
     color: var(--coral);
   }
@@ -187,6 +189,10 @@
     border-color: transparent;
     background: var(--raised);
     box-shadow: none;
+  }
+  /* A switched-on button, such as the one for processing. The mic key is pressed when muted, so it stays grey. */
+  .mic-live[aria-pressed="true"] {
+    background: var(--tint);
   }
   .mic-muted {
     border-color: var(--coral);
