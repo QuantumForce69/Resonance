@@ -2,16 +2,14 @@ import { useEffect, useState } from "react";
 import { Headphones } from "lucide-react";
 import { BatteryGauge } from "./BatteryGauge";
 import { closeBatteryAlert, getBatteryAlert, onBatteryAlert } from "../lib/api";
-import { useTheme } from "../lib/theme";
 import type { BatteryAlertView } from "../lib/types";
 
 /** How long the popup stays, including sliding in and out. */
 export const ALERT_MS = 5500;
 
-/** The low battery popup, alone in its own click-through window. */
+/** The low battery popup, alone in its own click-through window. It keeps the style the window opened in. */
 export function BatteryAlertPopup() {
   const [shown, setShown] = useState<BatteryAlertView | null>(null);
-  useTheme(shown);
 
   useEffect(() => {
     const load = () =>

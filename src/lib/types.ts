@@ -57,8 +57,6 @@ export interface BatteryAlertView {
   id: number;
   name: string;
   percent: number;
-  theme: Theme;
-  look: Look;
 }
 
 export interface UiSettings {

@@ -8,16 +8,17 @@ export const QUIET_MS = 3000;
 /** Follows which apps can be heard. `hear` returns the new set of keys when it changes, otherwise null. */
 export function createPlaying() {
   const lastHeard = new Map<string, number>();
-  let current = "";
-  let first = true;
+  let changed = true; // the first call always answers, even in silence
   return {
     hear(levels: Record<string, number>, now: number): Set<string> | null {
-      for (const [key, level] of Object.entries(levels)) if (peakToPosition(level) > 0) lastHeard.set(key, now);
-      for (const [key, at] of lastHeard) if (now - at > QUIET_MS) lastHeard.delete(key);
-      const next = [...lastHeard.keys()].sort().join("\n");
-      if (next === current && !first) return null;
-      current = next;
-      first = false;
+      for (const key in levels) {
+        if (peakToPosition(levels[key]) <= 0) continue;
+        if (!lastHeard.has(key)) changed = true;
+        lastHeard.set(key, now);
+      }
+      for (const [key, at] of lastHeard) if (now - at > QUIET_MS) changed = lastHeard.delete(key);
+      if (!changed) return null;
+      changed = false;
       return new Set(lastHeard.keys());
     },
   };

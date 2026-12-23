@@ -1,3 +1,4 @@
+import { hotkeyWords } from "./hotkey";
 import { defaultMic, defaultOutput } from "./store";
 import type { App, UiState } from "./types";
 
@@ -35,7 +36,7 @@ function micPart(state: UiState): string {
   if (!mic) return "No mic is connected.";
   if (!mic.muted) return "Your mic is live.";
   const { hotkey, mode } = state.mic;
-  return mode === "pushToTalk" && hotkey ? `Your mic is muted until you hold ${hotkey.split("+").join(" ")}.` : "Your mic is muted.";
+  return mode === "pushToTalk" && hotkey ? `Your mic is muted until you hold ${hotkeyWords(hotkey)}.` : "Your mic is muted.";
 }
 
 /** What the mixer is doing, in words. `playing` holds the keys of the apps that can be heard. */

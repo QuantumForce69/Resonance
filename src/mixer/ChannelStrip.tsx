@@ -43,7 +43,7 @@ export function ChannelStrip({ app, call }: { app: App; call: CallState }) {
   return (
     <section
       aria-label={app.name}
-      className="strip flex w-[124px] shrink-0 flex-col gap-3.5 border-r border-groove px-3.5 pt-[18px] pb-4 shadow-[1px_0_0_rgb(255_255_255/0.025)]"
+      className="strip flex w-[124px] shrink-0 flex-col gap-3.5 border-r border-groove px-3.5 pt-[18px] pb-4"
     >
       <div className="flex min-h-16 flex-col items-center gap-2">
         <AppIcon app={app} size={34} />

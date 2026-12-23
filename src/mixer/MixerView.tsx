@@ -40,7 +40,7 @@ export function MixerView({ state }: { state: UiState }) {
 
         <section
           aria-label="Master output"
-          className="master flex w-[212px] shrink-0 flex-col gap-3.5 border-l border-groove bg-linear-to-b from-raised to-console px-5 pt-[18px] pb-4"
+          className="master flex w-[212px] shrink-0 flex-col gap-3.5 border-l border-groove px-5 pt-[18px] pb-4"
         >
           <div className="flex min-h-16 flex-col justify-center gap-0.5">
             <div className="text-[12px] text-fog">Master output</div>

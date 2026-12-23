@@ -17,7 +17,7 @@ export function BatteryGauge({ battery, size = "md" }: { battery: Battery; size?
           <span
             key={i}
             className={`${cell} rounded-[2px] ${
-              i < filled ? (low ? "cell-low" : "cell-on") : "bg-[var(--ladder-off)]"
+              i < filled ? (low ? "cell-low" : "cell-on") : "cell-off"
             }`}
           />
         ))}

@@ -38,7 +38,7 @@ export function Flyout() {
     <div className="flex h-full flex-col overflow-hidden rounded-xl border border-groove bg-night">
       <ProfileBar state={state} />
 
-      <section aria-label="Master output" className="master border-b border-groove bg-linear-to-b from-raised to-console px-[18px] pt-[18px] pb-4">
+      <section aria-label="Master output" className="master border-b border-groove px-[18px] pt-[18px] pb-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[12px] text-fog">Playing through</div>

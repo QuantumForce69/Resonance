@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Look, Theme } from "./types";
 
 /** Applies the theme (system or forced) and the look. Until they are known, the ones the window opened in stay. */
-export function useTheme(style: { theme: Theme; look: Look } | null | undefined) {
+export function useTheme(style: { theme: Theme; look: Look } | undefined) {
   const theme = style?.theme;
   const look = style?.look;
 

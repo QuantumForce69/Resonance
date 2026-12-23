@@ -97,7 +97,7 @@ quietly break them.
 
 ## Type
 
-- **Source Serif 4** for the sentence, page titles and the Resonance name in the title bar. Regular weight.
+- **Source Serif 4** for the sentence, page and section titles, and the Resonance name in the title bar. Regular weight.
 - **Hanken Grotesk** for everything else, with equal-width figures for levels.
 
 Both are under the Open Font License and are bundled, so nothing is downloaded. Only the Latin files are included, about
@@ -135,8 +135,8 @@ The app icon, tray icon and Stream Deck key don't change. The small logo in the 
 
 ## How it's built
 
-- **Settings (Rust).** `UiSettings` gains `look: Look`, an enum of `Studio` (default) and `Clay`. `AlertView` carries it to
-  the battery popup next to the theme.
+- **Settings (Rust).** `UiSettings` gains `look: Look`, an enum of `Studio` (default) and `Clay`. The battery popup gets it
+  from its address, like every window, and no longer carries its own copy of the theme.
 - **Switching.** `useTheme` also sets `data-look` on the page. Clay is one block of colour values plus rules for the shared
   classes (`.fader`, `.ladder`, `.key`, `.console`, `.mic-live` and so on) in its own file, `src/styles/clay.css`.
 - **Tidying first.** The few glows and shadows written inside components (mode lever, battery gauge, channel strip) move

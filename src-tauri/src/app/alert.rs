@@ -14,7 +14,7 @@ use crate::{
         alert::AlertRule,
         model::{HeadsetModel, HeadsetState},
     },
-    model::{BatteryAlert, Look, Theme, UiSettings},
+    model::{BatteryAlert, UiSettings},
 };
 
 const LABEL: &str = "alert";
@@ -33,15 +33,11 @@ pub struct AlertView {
     pub id: u32,
     pub name: String,
     pub percent: u8,
-    pub theme: Theme,
-    pub look: Look,
 }
 
 #[derive(Default)]
 struct Inner {
     settings: BatteryAlert,
-    theme: Theme,
-    look: Look,
     rule: AlertRule,
     /// The last headset seen, to name in a test alert.
     model: Option<HeadsetModel>,
@@ -51,7 +47,7 @@ struct Inner {
 impl Inner {
     fn set_view(&mut self, name: &str, percent: u8) {
         let id = self.view.as_ref().map_or(0, |v| v.id) + 1;
-        self.view = Some(AlertView { id, name: name.into(), percent, theme: self.theme, look: self.look });
+        self.view = Some(AlertView { id, name: name.into(), percent });
     }
 }
 
@@ -70,8 +66,6 @@ impl BatteryAlerts {
     pub fn configure(&self, ui: &UiSettings) {
         let mut inner = self.lock();
         inner.settings = ui.battery_alert;
-        inner.theme = ui.theme;
-        inner.look = ui.look;
         if !ui.battery_alert.enabled {
             inner.rule.reset();
         }
@@ -174,19 +168,16 @@ mod tests {
     use crate::headset::model::{Battery, Connection};
 
     #[test]
-    fn shows_the_headset_its_level_and_the_style() {
+    fn shows_the_headset_and_its_level() {
         let alerts = BatteryAlerts::default();
         let mut state = HeadsetState::with_connection(Connection::Connected);
         state.model = Some(HeadsetModel::Wh1000xm6);
         state.battery = Some(Battery { level: 18, max: 100, charging: Some(false) });
         assert!(!alerts.due(&state), "off by default");
         let battery_alert = BatteryAlert { enabled: true, ..Default::default() };
-        alerts.configure(&UiSettings { theme: Theme::Light, look: Look::Clay, battery_alert, ..Default::default() });
+        alerts.configure(&UiSettings { battery_alert, ..Default::default() });
         assert!(alerts.due(&state));
-        assert_eq!(
-            alerts.view(),
-            Some(AlertView { id: 1, name: "WH-1000XM6".into(), percent: 18, theme: Theme::Light, look: Look::Clay })
-        );
+        assert_eq!(alerts.view(), Some(AlertView { id: 1, name: "WH-1000XM6".into(), percent: 18 }));
         assert!(!alerts.due(&state));
     }
 
@@ -198,16 +189,7 @@ mod tests {
             ..Default::default()
         });
         alerts.prepare_test();
-        assert_eq!(
-            alerts.view(),
-            Some(AlertView {
-                id: 1,
-                name: "Your headphones".into(),
-                percent: 30,
-                theme: Theme::System,
-                look: Look::Studio
-            })
-        );
+        assert_eq!(alerts.view(), Some(AlertView { id: 1, name: "Your headphones".into(), percent: 30 }));
         let mut state = HeadsetState::with_connection(Connection::Connected);
         state.model = Some(HeadsetModel::SpaceOne);
         state.battery = Some(Battery { level: 1, max: 5, charging: None });

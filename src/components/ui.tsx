@@ -116,10 +116,10 @@ export function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`switch relative h-6 w-11 rounded-full border transition-colors disabled:opacity-45 ${checked ? "border-accent bg-accent" : "border-groove bg-night"}`}
+      className="switch relative h-6 w-11 rounded-full border transition-colors disabled:opacity-45"
     >
       <span
-        className={`switch-knob absolute top-[3px] left-0 h-4 w-4 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-[22px]" : "translate-x-[3px]"}`}
+        className={`switch-knob absolute top-[3px] left-0 h-4 w-4 rounded-full transition-transform ${checked ? "translate-x-[22px]" : "translate-x-[3px]"}`}
       />
     </button>
   );

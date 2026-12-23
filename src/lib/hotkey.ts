@@ -30,3 +30,6 @@ export function formatHotkey(e: KeyLike): string | null {
   if (mods.length === 0 && !isFunctionKey) return null;
   return [...mods, key].join("+");
 }
+
+/** A shortcut as it reads in a sentence: "Ctrl Shift M". */
+export const hotkeyWords = (hotkey: string) => hotkey.split("+").join(" ");

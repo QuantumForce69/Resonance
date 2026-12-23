@@ -178,4 +178,15 @@ mod tests {
             "index.html?view=flyout&theme=dark&look=clay"
         );
     }
+
+    #[test]
+    fn pages_get_the_same_names_as_the_settings_file() {
+        for theme in [Theme::System, Theme::Light, Theme::Dark] {
+            for look in [Look::Studio, Look::Clay] {
+                let name = |v: serde_json::Value| v.as_str().unwrap().to_owned();
+                let (t, l) = (name(serde_json::json!(theme)), name(serde_json::json!(look)));
+                assert_eq!(styled_page("a", (theme, look)), format!("a?theme={t}&look={l}"));
+            }
+        }
+    }
 }

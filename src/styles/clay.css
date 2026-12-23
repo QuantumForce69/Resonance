@@ -147,16 +147,6 @@
   }
 
   /* ---------- Buttons ---------- */
-  /* The base style makes buttons inherit their colour, which beats the text-* classes. */
-  button.text-on-accent {
-    color: var(--on-accent);
-  }
-  button.text-lilac {
-    color: var(--lilac);
-  }
-  button:is(.text-dim, .text-fog):not(:hover) {
-    color: var(--fog);
-  }
   .key {
     border-color: var(--cap-edge);
     border-radius: 99px;
@@ -164,20 +154,19 @@
     color: var(--paper);
     box-shadow: none;
   }
-  .key:hover {
+  .key:not(.key-lit):hover {
     background: var(--raised);
   }
-  .master .key:hover {
+  .master .key:not(.key-lit):hover {
     background: var(--console);
   }
-  .key.text-coral {
+  .key-danger {
     border-color: var(--coral);
     color: var(--coral);
   }
 
   /* Muted is solid ink, never a colour, so it can't be taken for clay. What's inside swaps its colours too. */
   .key-lit,
-  .key-lit:hover,
   .mic-muted {
     border-color: var(--paper);
     background: var(--paper);
@@ -193,16 +182,14 @@
 
   /* Live, selected or active: a clay outline. */
   .mic-live,
-  .mic-live:hover {
+  .key-on {
     border-color: var(--accent);
     background: transparent;
     box-shadow: none;
   }
-  .key.mic-live {
+  .key.mic-live,
+  .key-on {
     color: var(--lilac);
-  }
-  .key.mic-live:hover {
-    background: var(--raised);
   }
   .led-live {
     background: var(--accent);
@@ -251,6 +238,9 @@
   .mic-muted .cap {
     border-color: currentColor;
     color: inherit;
+  }
+  .cell-off {
+    box-shadow: inset 0 0 0 1px var(--cap-edge);
   }
   .cell-on {
     background: var(--accent);

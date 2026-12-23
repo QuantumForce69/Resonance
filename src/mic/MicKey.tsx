@@ -1,3 +1,4 @@
+import { hotkeyWords } from "../lib/hotkey";
 import { toggleMicMute } from "../lib/store";
 import type { Device } from "../lib/types";
 import { Meter } from "../components/Meter";
@@ -18,7 +19,7 @@ export function MicKey({
 }) {
   if (!mic) return <div className="px-2 text-[12px] text-dim">No microphone</div>;
   const live = !mic.muted;
-  const shortcut = hotkey ? hotkey.split("+").join(" ") : null;
+  const shortcut = hotkey ? hotkeyWords(hotkey) : null;
   return (
     <button
       type="button"
