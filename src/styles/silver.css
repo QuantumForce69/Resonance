@@ -1,0 +1,279 @@
+/* The Silver look: clean white or graphite, round white knobs, blue for controls and green for on. Everything here
+   is under data-look="silver" and overrides the Studio values and classes in ../styles.css. looks.test.ts checks
+   the contrast. Nothing is see-through: blurring behind moving meters would keep the graphics card busy. */
+
+/* Latin and Latin Extended only; other alphabets use the fallbacks. Loaded only when a page uses them. */
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: block;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: block;
+  src: url("@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB;
+}
+
+:root[data-look="silver"] {
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --shadow: transparent;
+}
+
+/* --tint is behind selected buttons, --knob is the moving part of sliders and levers, --mute fills muted buttons. */
+:root[data-look="silver"][data-theme="light"] {
+  --night: #f5f5f7;
+  --console: #ffffff;
+  --raised: #ececf0;
+  --groove: #dfdfe4;
+  --slot: #dcdce1;
+  --ladder-off: #dcdce1;
+  --paper: #1d1d1f;
+  --fog: #55555a;
+  --dim: #66666b;
+  --accent: #0071e3;
+  --on-accent: #ffffff;
+  --lilac: #0062c4;
+  --coral: #c9001a;
+  --cap-edge: #85858b;
+  --option-bg: #ffffff;
+  --tint: #e0eefc;
+  --knob: #ffffff;
+  --mute: #d70015;
+  --on: #248a3d;
+  --warm: #b25f00;
+}
+
+:root[data-look="silver"][data-theme="dark"] {
+  --night: #1c1c1e;
+  --console: #2a2a2d;
+  --raised: #38383b;
+  --groove: #3d3d41;
+  --slot: #454549;
+  --ladder-off: #454549;
+  --paper: #f5f5f7;
+  --fog: #b4b4ba;
+  --dim: #a9a9af;
+  --accent: #2b95ff;
+  --on-accent: #1c1c1e;
+  --lilac: #6cb4ff;
+  --coral: #ff8a82;
+  --cap-edge: #98989f;
+  --option-bg: #2a2a2d;
+  --tint: #2a3b4f;
+  --knob: #dcdce1;
+  --mute: #d70015;
+  --on: #30d158;
+  --warm: #ffd60a;
+}
+
+:root[data-look="silver"] {
+  --knob-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 1px 4px rgb(0 0 0 / 0.28);
+
+  /* ---------- Type ---------- */
+  body {
+    letter-spacing: -0.015em;
+  }
+  .wordmark,
+  h2 {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+  h1 {
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  /* ---------- Surfaces ---------- */
+  .console {
+    background: var(--console);
+    box-shadow: none;
+  }
+  .master {
+    background: var(--console);
+  }
+  .strip {
+    box-shadow: none;
+  }
+
+  /* ---------- Sliders ---------- */
+  /* Slider.tsx sets --at, the position from 0 to 1. The colour ends under the middle of the 20px knob. */
+  .fader {
+    --end: calc(10px + (100% - 20px) * var(--at));
+  }
+  .fader::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, var(--accent) var(--end), var(--slot) 0);
+    box-shadow: none;
+  }
+  .fader.vertical::-webkit-slider-runnable-track {
+    background: linear-gradient(to top, var(--accent) var(--end), var(--slot) 0);
+  }
+  .fader::-webkit-slider-thumb,
+  .fader.vertical::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--knob);
+    box-shadow: var(--knob-shadow);
+  }
+  .fader::-webkit-slider-thumb {
+    margin-top: -7px;
+  }
+  .fader.vertical::-webkit-slider-thumb {
+    margin-top: 0;
+    margin-left: -7px;
+  }
+  .fader:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 2px var(--console), 0 0 0 4px var(--accent);
+  }
+
+  /* ---------- Meters ---------- */
+  /* The track is drawn here and the lit bar sits just inside it, or its colour shows as a hairline around the cover. */
+  .ladder {
+    border-radius: 99px;
+    background: var(--ladder-off);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .ladder-fill {
+    inset: 0.5px;
+    background: linear-gradient(to right, var(--on) 78%, var(--warm) 78% 94%, var(--coral) 94%);
+  }
+  .ladder.vertical .ladder-fill {
+    background: linear-gradient(to top, var(--on) 78%, var(--warm) 78% 94%, var(--coral) 94%);
+  }
+  .ladder-peak {
+    background: linear-gradient(to right, var(--fog) 0 2px, transparent 2px);
+  }
+  .ladder.vertical .ladder-peak {
+    background: linear-gradient(to top, var(--fog) 0 2px, transparent 2px);
+  }
+
+  /* ---------- Buttons ---------- */
+  .key {
+    border-color: transparent;
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--paper);
+    box-shadow: none;
+  }
+  .key:not(.key-lit, .key-danger):hover {
+    background: var(--slot);
+  }
+  .bg-raised > .key:not(:hover) {
+    background: var(--console);
+  }
+  .key-danger {
+    color: var(--coral);
+  }
+  .key-lit {
+    background: var(--mute);
+    color: #ffffff;
+  }
+
+  /* Selected or active: blue on a blue tint. */
+  .key.mic-live,
+  .key-on,
+  .key.mic-live:hover,
+  .key-on:not(.key-lit):hover {
+    background: var(--tint);
+    color: var(--lilac);
+  }
+
+  /* ---------- Mic ---------- */
+  .mic-live {
+    border-color: transparent;
+    background: var(--raised);
+    box-shadow: none;
+  }
+  /* A switched-on button, such as the one for processing. The mic key is pressed when muted, so it stays grey. */
+  .mic-live[aria-pressed="true"] {
+    background: var(--tint);
+  }
+  .mic-muted {
+    border-color: var(--coral);
+    background: color-mix(in srgb, var(--coral) 10%, var(--console));
+    box-shadow: none;
+  }
+  .led-live {
+    background: var(--on);
+    box-shadow: none;
+  }
+  .led-muted {
+    box-shadow: none;
+  }
+
+  /* ---------- Switches ---------- */
+  .switch {
+    border-color: transparent;
+    background: var(--cap-edge);
+  }
+  .switch[aria-checked="true"] {
+    border-color: transparent;
+    background: #248a3d;
+  }
+  .switch-knob {
+    top: 1px;
+    width: 20px;
+    height: 20px;
+    translate: 1px;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  }
+  .switch[aria-checked="true"] .switch-knob {
+    translate: 21px;
+  }
+
+  /* ---------- Pickers, tabs, keycaps, battery ---------- */
+  .segment-on {
+    background: var(--knob);
+    color: #1d1d1f;
+    box-shadow: var(--knob-shadow);
+  }
+  .lever-track {
+    box-shadow: none;
+  }
+  .lever {
+    border: 0;
+    background: var(--knob);
+    box-shadow: var(--knob-shadow);
+  }
+  .lever-mark {
+    background: #0071e3;
+    box-shadow: none;
+  }
+  .tab {
+    margin: 0 -9px;
+    padding: 5px 11px;
+    border-radius: 7px;
+  }
+  .tab[aria-current="page"] {
+    background: var(--raised);
+  }
+  .tab[aria-current="page"]::after {
+    content: none;
+  }
+  .patch,
+  .field-select {
+    background: var(--raised);
+    color: var(--paper);
+  }
+  .cap {
+    border-bottom-width: 1px;
+    background: var(--console);
+  }
+  .cell-off {
+    box-shadow: inset 0 0 0 1px var(--cap-edge);
+  }
+  .cell-on {
+    background: var(--on);
+    box-shadow: none;
+  }
+  .cell-low {
+    box-shadow: none;
+  }
+}

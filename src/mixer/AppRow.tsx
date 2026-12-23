@@ -13,7 +13,7 @@ export function AppRow({ app }: { app: App }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className={`truncate text-[13px] ${app.muted ? "text-dim" : "text-paper"}`}>{app.name}</span>
-          <span className={`num text-[11px] ${app.muted ? "text-coral" : "text-dim"}`}>{app.muted ? "Muted" : formatDb(app.volume)}</span>
+          <span className={`num text-[11px] ${app.muted ? "text-muted" : "text-dim"}`}>{app.muted ? "Muted" : formatDb(app.volume)}</span>
         </div>
         <Slider value={app.volume} label={`${app.name} volume`} onChange={(v) => run({ type: "setAppVolume", key: app.key, volume: v })} />
         <Meter source={`app:${app.key}`} className="h-[3px]!" />

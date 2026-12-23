@@ -41,12 +41,12 @@ export function MicView({ state }: { state: UiState }) {
               aria-pressed={mic.muted}
               aria-label={live ? "Mute microphone" : "Unmute microphone"}
               onClick={() => toggleMicMute(mic)}
-              className={`grid h-16 w-16 shrink-0 place-items-center rounded-xl border ${live ? "mic-live text-lilac" : "mic-muted text-coral"}`}
+              className={`grid h-16 w-16 shrink-0 place-items-center rounded-xl border ${live ? "mic-live text-lilac" : "mic-muted text-muted"}`}
             >
               {live ? <Mic size={26} strokeWidth={1.8} /> : <MicOff size={26} strokeWidth={1.8} />}
             </button>
             <div className="min-w-0 flex-1">
-              <div className={`flex items-center gap-2 text-[13px] ${live ? "text-lilac" : "text-coral"}`}>
+              <div className={`flex items-center gap-2 text-[13px] ${live ? "text-lilac" : "text-muted"}`}>
                 <span className={`h-2 w-2 rounded-full ${live ? "led-live" : "led-muted"}`} />
                 {live ? "Live, apps can hear you" : "Muted, apps can't hear you"}
               </div>

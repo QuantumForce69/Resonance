@@ -9,6 +9,7 @@ import { Slider } from "../components/Slider";
 import { Banner, ViewHeader } from "../components/ui";
 import { callReady } from "../lib/processing";
 import { ChannelStrip } from "./ChannelStrip";
+import { Sentence } from "./Sentence";
 
 function subtitle(state: UiState, outName: string | undefined) {
   const playing = state.apps.filter((a) => !a.isSystem).length;
@@ -24,7 +25,7 @@ export function MixerView({ state }: { state: UiState }) {
 
   return (
     <div className="flex h-full flex-col gap-5">
-      <ViewHeader title="Mixer" subtitle={subtitle(state, out?.name)} />
+      {state.ui.look === "clay" ? <Sentence state={state} /> : <ViewHeader title="Mixer" subtitle={subtitle(state, out?.name)} />}
       {!state.routingAvailable && (
         <Banner>Per-app output selection isn't available on this Windows build. Volume and mute still work.</Banner>
       )}
@@ -39,7 +40,7 @@ export function MixerView({ state }: { state: UiState }) {
 
         <section
           aria-label="Master output"
-          className="flex w-[212px] shrink-0 flex-col gap-3.5 border-l border-groove bg-linear-to-b from-raised to-console px-5 pt-[18px] pb-4"
+          className="master flex w-[212px] shrink-0 flex-col gap-3.5 border-l border-groove px-5 pt-[18px] pb-4"
         >
           <div className="flex min-h-16 flex-col justify-center gap-0.5">
             <div className="text-[12px] text-fog">Master output</div>
@@ -70,7 +71,7 @@ export function MixerView({ state }: { state: UiState }) {
                 <Slider orientation="vertical" value={out.volume} label="Master volume" onChange={(v) => run({ type: "setDeviceVolume", id: out.id, volume: v })} />
                 <Meter orientation="vertical" source="master" className="ml-1 w-2!" />
               </div>
-              <div className={`num text-center text-[22px] font-medium tracking-[-0.02em] ${out.muted ? "text-coral" : ""}`}>
+              <div className={`num text-center text-[22px] font-medium tracking-[-0.02em] ${out.muted ? "text-muted" : ""}`}>
                 {out.muted ? "Muted" : formatDb(out.volume)}
               </div>
               <MuteButton variant="key" muted={out.muted} label={out.name} className="w-full" onToggle={() => toggleDeviceMute(out)} />

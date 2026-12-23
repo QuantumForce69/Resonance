@@ -16,6 +16,6 @@ describe("BatteryGauge", () => {
     const { container } = render(<BatteryGauge battery={{ level: 56, max: 100, charging: false }} />);
     expect(screen.getByRole("img", { name: "Battery 56%" })).toBeInTheDocument();
     expect(container.querySelectorAll("[class*='rounded-[2px]']")).toHaveLength(5);
-    expect(container.querySelectorAll("[class*='bg-lilac']")).toHaveLength(3);
+    expect(container.querySelectorAll("[class*='cell-on']")).toHaveLength(3);
   });
 });

@@ -73,6 +73,12 @@ interface, and it stays out of the way: in the tray it uses about **1 % of one C
 
 <br clear="right">
 
+### 🎨 Three looks
+<img src="docs/images/look-clay.png" width="410" alt="The mixer in the Clay look: warm paper colours and a sentence describing what is playing"> <img src="docs/images/look-silver.png" width="410" alt="The mixer in the Silver look, dark: graphite, blue sliders with round knobs and green meters">
+
+- **Studio**, modelled on mixing hardware. **Clay**, warm and plain, which describes the mix in words. **Silver**, clean and bright.
+- Each has a light and a dark version. Choose one in **Settings**.
+
 ### 🎛️ Stream Deck
 - A **Mic Mute** key for Elgato Stream Deck that shows the real state: green when you're live, red when muted,
   grey when Resonance isn't running. It stays in sync however you mute (keyboard shortcut, tray or profile).

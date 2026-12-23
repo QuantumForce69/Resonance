@@ -106,7 +106,7 @@ function ProfileCard({ profile, active }: { profile: Profile; active: boolean })
       {confirming ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] text-fog">Delete this profile?</span>
-          <button type="button" className="key h-8 border-coral/60 px-3 text-[13px] text-coral" aria-label={`Delete ${profile.name}`} onClick={() => void deleteProfile(profile.id)}>
+          <button type="button" className="key key-danger h-8 px-3 text-[13px]" aria-label={`Delete ${profile.name}`} onClick={() => void deleteProfile(profile.id)}>
             Delete
           </button>
           <button type="button" className={SECONDARY} onClick={() => setConfirming(false)}>

@@ -47,7 +47,7 @@ export function ProcessingPanel({ state }: { state: UiState }) {
           Processing sends your cleaned-up mic to apps through VB-Cable, a free virtual audio cable. Install it, restart your PC, and
           Resonance will find it automatically.
         </Banner>
-        <button type="button" className="key key-lit h-9 px-4 text-[13px]" onClick={() => void openVbCable()}>
+        <button type="button" className="key key-on h-9 px-4 text-[13px]" onClick={() => void openVbCable()}>
           Get VB-Cable
         </button>
       </section>
@@ -157,7 +157,7 @@ export function ProcessingPanel({ state }: { state: UiState }) {
                   type="button"
                   aria-pressed={c.makeupDb === null}
                   onClick={() => comp({ makeupDb: c.makeupDb === null ? Math.round(autoMakeup(c) * 2) / 2 : null })}
-                  className={`key h-6 px-2 text-[11px] ${c.makeupDb === null ? "key-lit" : ""}`}
+                  className={`key h-6 px-2 text-[11px] ${c.makeupDb === null ? "key-on" : ""}`}
                 >
                   Auto
                 </button>

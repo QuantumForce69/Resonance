@@ -38,7 +38,7 @@ export function Flyout() {
     <div className="flex h-full flex-col overflow-hidden rounded-xl border border-groove bg-night">
       <ProfileBar state={state} />
 
-      <section aria-label="Master output" className="border-b border-groove bg-linear-to-b from-raised to-console px-[18px] pt-[18px] pb-4">
+      <section aria-label="Master output" className="master border-b border-groove px-[18px] pt-[18px] pb-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[12px] text-fog">Playing through</div>
@@ -62,7 +62,7 @@ export function Flyout() {
               <DbScale kind="fader" orientation="horizontal" />
             </div>
             <div className="flex flex-col items-end gap-2">
-              <div className={`num text-[22px] leading-none font-medium tracking-[-0.02em] ${out.muted ? "text-coral" : ""}`}>
+              <div className={`num text-[22px] leading-none font-medium tracking-[-0.02em] ${out.muted ? "text-muted" : ""}`}>
                 {out.muted ? "Muted" : formatDb(out.volume)}
               </div>
               <MuteButton muted={out.muted} label={out.name} onToggle={() => toggleDeviceMute(out)} />

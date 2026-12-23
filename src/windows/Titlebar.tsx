@@ -36,7 +36,7 @@ export function Titlebar({ view, onSelect }: { view: View; onSelect: (v: View) =
   const win = getCurrentWindow();
   return (
     <header data-tauri-drag-region className="flex h-[52px] shrink-0 items-center gap-8 border-b border-groove pl-5">
-      <div data-tauri-drag-region className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.01em]">
+      <div data-tauri-drag-region className="wordmark flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.01em]">
         <Logo /> Resonance
       </div>
       <nav aria-label="Sections" className="flex gap-6">

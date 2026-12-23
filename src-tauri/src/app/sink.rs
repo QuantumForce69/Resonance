@@ -2,7 +2,12 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::{alert, control::MicStatus, tray, wnd::VisibleWindows};
+use super::{
+    alert,
+    control::MicStatus,
+    tray,
+    wnd::{Style, VisibleWindows},
+};
 use crate::{
     error::{AudioError, Result},
     headset::{
@@ -40,6 +45,7 @@ impl EventSink for TauriSink {
             headset.set_output(output_headset(&state.devices));
         }
         self.app.state::<alert::BatteryAlerts>().configure(&state.ui);
+        self.app.state::<Style>().set(&state.ui);
         let _ = self.app.emit("state", state);
     }
 

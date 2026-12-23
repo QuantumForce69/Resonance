@@ -158,7 +158,7 @@ mod tests {
     use std::os::windows::fs::OpenOptionsExt;
 
     use super::*;
-    use crate::model::{HotkeyMode, Theme};
+    use crate::model::{HotkeyMode, Look, Theme};
 
     #[test]
     fn missing_file_gives_defaults() {
@@ -178,6 +178,7 @@ mod tests {
         s.devices.insert("dev".into(), DevicePrefs { alias: Some("Desk".into()), hidden: true });
         s.mic.mode = HotkeyMode::PushToMute;
         s.ui.theme = Theme::Light;
+        s.ui.look = Look::Clay;
         s.processing.enabled = true;
         s.processing.dsp.gate.threshold_db = -50.0;
         s.processing_restore = Some(RestoreDefaults { console: Some("mic1".into()), comms: None });
@@ -188,8 +189,18 @@ mod tests {
         assert_eq!(Settings::load(&path).unwrap(), s);
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("\"startMinimized\""));
+        assert!(text.contains("\"look\": \"clay\""));
         assert!(text.contains("\"processingRestore\""));
         assert!(text.contains("\"callSends\""));
+    }
+
+    #[test]
+    fn settings_from_before_looks_open_in_studio() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, r#"{ "ui": { "theme": "dark" } }"#).unwrap();
+        let s = Settings::load(&path).unwrap();
+        assert_eq!((s.ui.theme, s.ui.look), (Theme::Dark, Look::Studio));
     }
 
     #[test]

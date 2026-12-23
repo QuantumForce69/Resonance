@@ -147,6 +147,16 @@ pub enum Theme {
     Dark,
 }
 
+/// The style Resonance is drawn in; each has a light and a dark version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Look {
+    #[default]
+    Studio,
+    Clay,
+    Silver,
+}
+
 /// The low battery popup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -174,6 +184,7 @@ impl Default for BatteryAlert {
 #[serde(rename_all = "camelCase", default)]
 pub struct UiSettings {
     pub theme: Theme,
+    pub look: Look,
     pub start_minimized: bool,
     /// The first-run setup has been finished or skipped.
     pub onboarded: bool,

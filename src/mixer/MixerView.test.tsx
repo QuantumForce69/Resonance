@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MixerView } from "./MixerView";
 import { makeState } from "../test/fixtures";
 import { useStore } from "../lib/store";
 import * as api from "../lib/api";
+import { ingestFrame } from "../lib/meters";
 
 vi.mock("../lib/api", () => ({
   send: vi.fn().mockResolvedValue(undefined),
@@ -54,5 +55,16 @@ describe("MixerView", () => {
     useStore.setState({ state: s });
     render(<MixerView state={s} />);
     expect(screen.getAllByText("−8.3 dB").length).toBeGreaterThan(0);
+  });
+
+  it("describes the mix in words in the Clay look only", () => {
+    const s = makeState();
+    const { rerender } = render(<MixerView state={s} />);
+    expect(screen.getByText("1 app playing through Headphones")).toBeInTheDocument();
+    rerender(<MixerView state={{ ...s, ui: { ...s.ui, look: "clay" } }} />);
+    act(() => ingestFrame({ apps: { "spotify.exe": 0.4 }, master: 0, mic: 0, procIn: 0, procOut: 0 }));
+    expect(screen.getByText("Spotify is playing through Headphones. Your mic is live.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mixer" })).toBeInTheDocument();
+    expect(screen.queryByText("1 app playing through Headphones")).toBeNull();
   });
 });

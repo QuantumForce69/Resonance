@@ -34,6 +34,15 @@ describe("SettingsView", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Restart audio" })).toBeEnabled());
   });
 
+  it("changes the look", () => {
+    render(<SettingsView state={makeState()} />);
+    expect(screen.getByRole("radio", { name: "Studio" })).toBeChecked();
+    for (const [name, look] of [["Clay", "clay"], ["Silver", "silver"]]) {
+      fireEvent.click(screen.getByRole("radio", { name }));
+      expect(api.send).toHaveBeenLastCalledWith({ type: "setUiSettings", ui: { ...makeState().ui, look } });
+    }
+  });
+
   it("toggles auto-restart", () => {
     render(<SettingsView state={makeState()} />);
     fireEvent.click(screen.getByRole("switch", { name: "Restart audio when a device comes back" }));

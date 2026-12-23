@@ -100,7 +100,7 @@ function PowerOff() {
     <div role="group" aria-label="Power off the headphones?" className="flex flex-col gap-3">
       <span className="text-[13px] text-fog">You'll have to turn them back on by hand.</span>
       <div className="flex gap-2">
-        <button type="button" className="key border-coral/60 text-coral" onClick={() => runHeadset({ type: "powerOff" })}>
+        <button type="button" className="key key-danger" onClick={() => runHeadset({ type: "powerOff" })}>
           Power off now
         </button>
         <button type="button" className="key" onClick={() => setConfirming(false)}>
