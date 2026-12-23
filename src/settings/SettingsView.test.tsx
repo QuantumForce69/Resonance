@@ -37,8 +37,10 @@ describe("SettingsView", () => {
   it("changes the look", () => {
     render(<SettingsView state={makeState()} />);
     expect(screen.getByRole("radio", { name: "Studio" })).toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: "Clay" }));
-    expect(api.send).toHaveBeenCalledWith({ type: "setUiSettings", ui: { ...makeState().ui, look: "clay" } });
+    for (const [name, look] of [["Clay", "clay"], ["Silver", "silver"]]) {
+      fireEvent.click(screen.getByRole("radio", { name }));
+      expect(api.send).toHaveBeenLastCalledWith({ type: "setUiSettings", ui: { ...makeState().ui, look } });
+    }
   });
 
   it("toggles auto-restart", () => {

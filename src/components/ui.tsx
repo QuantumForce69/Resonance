@@ -87,7 +87,7 @@ export function Segmented<T extends string | number>({
           disabled={disabled}
           onClick={() => onChange(o.value)}
           className={`rounded-[7px] px-3 py-1 text-[13px] transition-colors disabled:cursor-default ${
-            o.value === value ? "bg-accent text-on-accent" : "text-fog hover:text-paper"
+            o.value === value ? "segment-on bg-accent text-on-accent" : "text-fog hover:text-paper"
           }`}
         >
           {o.label}

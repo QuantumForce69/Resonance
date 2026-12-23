@@ -51,6 +51,7 @@ fn styled_page(page: &str, (theme, look): (Theme, Look)) -> String {
     let look = match look {
         Look::Studio => "studio",
         Look::Clay => "clay",
+        Look::Silver => "silver",
     };
     let joiner = if page.contains('?') { '&' } else { '?' };
     format!("{page}{joiner}theme={theme}&look={look}")
@@ -182,7 +183,7 @@ mod tests {
     #[test]
     fn pages_get_the_same_names_as_the_settings_file() {
         for theme in [Theme::System, Theme::Light, Theme::Dark] {
-            for look in [Look::Studio, Look::Clay] {
+            for look in [Look::Studio, Look::Clay, Look::Silver] {
                 let name = |v: serde_json::Value| v.as_str().unwrap().to_owned();
                 let (t, l) = (name(serde_json::json!(theme)), name(serde_json::json!(look)));
                 assert_eq!(styled_page("a", (theme, look)), format!("a?theme={t}&look={l}"));

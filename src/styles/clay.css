@@ -1,5 +1,5 @@
 /* The Clay look: warm paper, one clay colour, flat controls. Everything here is under data-look="clay" and
-   overrides the Studio values and classes in ../styles.css. clay.test.ts checks the contrast. */
+   overrides the Studio values and classes in ../styles.css. looks.test.ts checks the contrast. */
 
 /* Latin and Latin Extended only; other alphabets use the fallbacks. Loaded only when a page uses them. */
 @font-face {

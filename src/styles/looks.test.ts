@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 
-const css = readFileSync("src/styles/clay.css", "utf8");
-
-/** The colours in one block of clay.css, by name. */
-function colours(theme: string): Record<string, string> {
-  const block = css.split(`:root[data-look="clay"][data-theme="${theme}"] {`)[1].split("}")[0];
+/** The colours in a look's stylesheet for one theme, by name. */
+function colours(look: string, theme: string): Record<string, string> {
+  const css = readFileSync(`src/styles/${look}.css`, "utf8");
+  const block = css.split(`:root[data-look="${look}"][data-theme="${theme}"] {`)[1].split("}")[0];
   return Object.fromEntries([...block.matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]));
 }
 
@@ -20,8 +19,13 @@ function contrast(a: string, b: string) {
 
 const SURFACES = ["night", "console", "raised"];
 
-describe.each(["light", "dark"])("Clay in %s", (theme) => {
-  const c = colours(theme);
+describe.each([
+  ["clay", "light"],
+  ["clay", "dark"],
+  ["silver", "light"],
+  ["silver", "dark"],
+])("%s in %s", (look, theme) => {
+  const c = colours(look, theme);
 
   it.each(["paper", "fog", "dim", "lilac", "coral"])("%s text is readable on every surface", (text) => {
     for (const s of SURFACES) expect(contrast(c[text], c[s]), s).toBeGreaterThanOrEqual(4.5);
@@ -32,11 +36,17 @@ describe.each(["light", "dark"])("Clay in %s", (theme) => {
   });
 
   it("meters stand out from their track", () => {
-    expect(contrast(c.accent, c.slot)).toBeGreaterThanOrEqual(3);
+    for (const lit of look === "silver" ? [c.on, c.warm, c.coral, c.accent] : [c.accent]) {
+      expect(contrast(lit, c.slot), lit).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it("text on filled controls is readable", () => {
     expect(contrast(c["on-accent"], c.accent)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(c.night, c.paper)).toBeGreaterThanOrEqual(4.5);
+    if (look !== "silver") return;
+    expect(contrast(c.lilac, c.tint)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast("#ffffff", c.mute)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast("#1d1d1f", c.knob)).toBeGreaterThanOrEqual(4.5);
   });
 });

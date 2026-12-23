@@ -83,8 +83,8 @@ select,
 input {
   font: inherit;
 }
-/* Beats the text-* classes on buttons, which Studio is drawn around. Clay leaves it out, so they work there. */
-:where(:root:not([data-look="clay"])) :is(button, select, input) {
+/* Beats the text-* classes on buttons, which Studio is drawn around. In the other looks those classes work. */
+:where(:root[data-look="studio"]) :is(button, select, input) {
   color: inherit;
 }
 
@@ -267,8 +267,8 @@ input {
 }
 
 /* ---------- Illuminated keys ---------- */
-/* .key-lit is a muted key and .key-on an active one; they only differ in Clay. .key-danger marks the ones that
-   delete or switch off, and only Clay colours it. */
+/* .key-lit is a muted key and .key-on an active one; they look the same in Studio. .key-danger marks the
+   ones that delete or switch off, and Studio leaves it plain. */
 .key {
   display: inline-flex;
   align-items: center;

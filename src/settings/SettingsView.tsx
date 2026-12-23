@@ -15,6 +15,7 @@ const THEMES: { value: Theme; label: string }[] = [
 const LOOKS: { value: Look; label: string }[] = [
   { value: "studio", label: "Studio" },
   { value: "clay", label: "Clay" },
+  { value: "silver", label: "Silver" },
 ];
 
 export function SettingsView({ state }: { state: UiState }) {
@@ -38,7 +39,7 @@ export function SettingsView({ state }: { state: UiState }) {
     <div className="flex max-w-3xl flex-col gap-5">
       <ViewHeader title="Settings" />
       <Panel className="px-6 py-1.5">
-        <Field label="Look" hint="Studio is modelled on mixing hardware. Clay is warmer and plainer, and describes the mix in words.">
+        <Field label="Look" hint="Studio is modelled on mixing hardware. Clay is warm and plain, and describes the mix in words. Silver is clean and bright.">
           <Segmented label="Look" value={ui.look} options={LOOKS} onChange={(look) => run({ type: "setUiSettings", ui: { ...ui, look } })} />
         </Field>
         <Field label="Theme">

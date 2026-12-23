@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { formatDb } from "../lib/levels";
 import { throttle } from "../lib/throttle";
 
@@ -37,6 +37,7 @@ export function Slider({ value, onChange, label, orientation = "horizontal", dis
       aria-label={label}
       aria-valuetext={(valueText ?? formatDb)(shown)}
       disabled={disabled}
+      style={{ "--at": shown } as CSSProperties} // for looks that colour the track up to the knob
       className={`fader ${orientation === "vertical" ? "vertical" : ""} ${className}`}
       onChange={(e) => {
         const v = Number(e.currentTarget.value) / steps;

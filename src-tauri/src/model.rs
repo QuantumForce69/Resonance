@@ -154,6 +154,7 @@ pub enum Look {
     #[default]
     Studio,
     Clay,
+    Silver,
 }
 
 /// The low battery popup.
