@@ -61,6 +61,13 @@
   --shadow: rgb(40 36 70 / 0.18);
 }
 
+/* Studio's purple and red glow too pale to read as text on a light page. */
+:root[data-look="studio"][data-theme="light"] {
+  --color-lilac: #6340d8;
+  --color-coral: #c23327;
+  --color-muted: #c23327;
+}
+
 html,
 body,
 #root {
@@ -82,10 +89,6 @@ button,
 select,
 input {
   font: inherit;
-}
-/* Beats the text-* classes on buttons, which Studio is drawn around. In the other looks those classes work. */
-:where(:root[data-look="studio"]) :is(button, select, input) {
-  color: inherit;
 }
 
 :focus-visible {
