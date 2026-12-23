@@ -3,6 +3,8 @@ export type DeviceState = "active" | "unplugged";
 export type Role = "console" | "communications";
 export type HotkeyMode = "toggle" | "pushToTalk" | "pushToMute";
 export type Theme = "system" | "light" | "dark";
+/** The style Resonance is drawn in; each has a light and a dark version. */
+export type Look = "studio" | "clay";
 
 export interface Boost {
   db: number;
@@ -56,10 +58,12 @@ export interface BatteryAlertView {
   name: string;
   percent: number;
   theme: Theme;
+  look: Look;
 }
 
 export interface UiSettings {
   theme: Theme;
+  look: Look;
   startMinimized: boolean;
   autoRestartAudio: boolean;
   batteryAlert: BatteryAlert;

@@ -27,7 +27,7 @@ export function LeverSwitch<T extends string>({ value, options, onChange, label,
       <div
         data-testid="lever-track"
         aria-hidden
-        className={`relative h-[30px] touch-none rounded-lg bg-[var(--slot)] shadow-[inset_0_0_0_1px_var(--groove),inset_0_2px_5px_rgb(0_0_0/0.6)] ${
+        className={`lever-track relative h-[30px] touch-none rounded-lg ${
           disabled ? "" : "cursor-grab active:cursor-grabbing"
         }`}
         onPointerDown={(e) => {
@@ -47,12 +47,12 @@ export function LeverSwitch<T extends string>({ value, options, onChange, label,
         onPointerCancel={() => setDrag(null)}
       >
         <div
-          className={`absolute top-[3px] bottom-[3px] rounded-md border border-[var(--cap-edge)] bg-linear-to-b from-[var(--cap-hi)] to-[var(--cap-lo)] shadow-[0_3px_8px_var(--shadow)] ${
+          className={`lever absolute top-[3px] bottom-[3px] rounded-md ${
             drag === null ? "transition-[left] duration-150" : ""
           }`}
           style={{ left: `calc(${(shown * 100) / n}% + 3px)`, width: `calc(${100 / n}% - 6px)` }}
         >
-          <div className="absolute top-[7px] bottom-[7px] left-1/2 -ml-px w-0.5 rounded-sm bg-accent shadow-[0_0_6px_var(--accent)]" />
+          <div className="lever-mark absolute top-[7px] bottom-[7px] left-1/2 -ml-px w-0.5 rounded-sm" />
         </div>
       </div>
       <div role="radiogroup" aria-label={label} className="mt-1.5 flex text-center">

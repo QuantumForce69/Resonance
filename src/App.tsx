@@ -10,7 +10,7 @@ const view = new URLSearchParams(window.location.search).get("view");
 function MixerWindow() {
   useBootstrap();
   const state = useStore((s) => s.state);
-  useTheme(state?.ui.theme ?? "system");
+  useTheme(state?.ui);
   return view === "flyout" ? <Flyout /> : <MainWindow />;
 }
 

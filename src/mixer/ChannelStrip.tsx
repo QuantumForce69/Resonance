@@ -43,7 +43,7 @@ export function ChannelStrip({ app, call }: { app: App; call: CallState }) {
   return (
     <section
       aria-label={app.name}
-      className="flex w-[124px] shrink-0 flex-col gap-3.5 border-r border-groove px-3.5 pt-[18px] pb-4 shadow-[1px_0_0_rgb(255_255_255/0.025)]"
+      className="strip flex w-[124px] shrink-0 flex-col gap-3.5 border-r border-groove px-3.5 pt-[18px] pb-4 shadow-[1px_0_0_rgb(255_255_255/0.025)]"
     >
       <div className="flex min-h-16 flex-col items-center gap-2">
         <AppIcon app={app} size={34} />
@@ -56,7 +56,7 @@ export function ChannelStrip({ app, call }: { app: App; call: CallState }) {
         <Slider orientation="vertical" value={app.volume} label={`${app.name} volume`} onChange={(v) => run({ type: "setAppVolume", key: app.key, volume: v })} />
         <Meter orientation="vertical" source={`app:${app.key}`} className="ml-0.5" />
       </div>
-      <div className={`num text-center text-[13px] ${app.muted ? "text-coral" : "text-fog"}`}>{app.muted ? "Muted" : formatDb(app.volume)}</div>
+      <div className={`num text-center text-[13px] ${app.muted ? "text-muted" : "text-fog"}`}>{app.muted ? "Muted" : formatDb(app.volume)}</div>
       <div className="flex justify-center">
         <MuteButton variant="key" muted={app.muted} label={app.name} onToggle={() => toggleAppMute(app)} />
       </div>

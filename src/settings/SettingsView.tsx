@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { restartAudio } from "../lib/api";
 import { run } from "../lib/store";
-import type { Theme, UiState } from "../lib/types";
+import type { Look, Theme, UiState } from "../lib/types";
 import { StartWithWindows } from "./StartWithWindows";
 import { Field, Panel, Segmented, Toggle, ViewHeader } from "../components/ui";
 
@@ -10,6 +10,11 @@ const THEMES: { value: Theme; label: string }[] = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
+];
+
+const LOOKS: { value: Look; label: string }[] = [
+  { value: "studio", label: "Studio" },
+  { value: "clay", label: "Clay" },
 ];
 
 export function SettingsView({ state }: { state: UiState }) {
@@ -33,6 +38,9 @@ export function SettingsView({ state }: { state: UiState }) {
     <div className="flex max-w-3xl flex-col gap-5">
       <ViewHeader title="Settings" />
       <Panel className="px-6 py-1.5">
+        <Field label="Look" hint="Studio is modelled on mixing hardware. Clay is warmer and plainer, and describes the mix in words.">
+          <Segmented label="Look" value={ui.look} options={LOOKS} onChange={(look) => run({ type: "setUiSettings", ui: { ...ui, look } })} />
+        </Field>
         <Field label="Theme">
           <Segmented label="Theme" value={ui.theme} options={THEMES} onChange={(theme) => run({ type: "setUiSettings", ui: { ...ui, theme } })} />
         </Field>

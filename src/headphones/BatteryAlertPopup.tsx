@@ -11,7 +11,7 @@ export const ALERT_MS = 5500;
 /** The low battery popup, alone in its own click-through window. */
 export function BatteryAlertPopup() {
   const [shown, setShown] = useState<BatteryAlertView | null>(null);
-  useTheme(shown?.theme ?? "system");
+  useTheme(shown);
 
   useEffect(() => {
     const load = () =>

@@ -20,6 +20,15 @@ export function stepMeter(s: MeterState, target: number, now: number): MeterStat
 }
 
 const latest = new Map<string, number>();
+const listeners = new Set<(f: MeterFrame) => void>();
+
+/** Hears every frame of levels, about 30 a second while a window is visible. Returns an unsubscribe function. */
+export function onFrame(cb: (f: MeterFrame) => void): () => void {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
 
 /** Sources: "master", "mic", "procIn", "procOut", "app:<key>". */
 export function ingestFrame(f: MeterFrame) {
@@ -32,6 +41,7 @@ export function ingestFrame(f: MeterFrame) {
     if (k.startsWith("app:") && !(k.slice(4) in f.apps)) latest.set(k, 0);
   }
   for (const [k, v] of Object.entries(f.apps)) latest.set(`app:${k}`, v);
+  for (const cb of listeners) cb(f);
 }
 
 export function readLevel(source: string): number {

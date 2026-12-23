@@ -4,7 +4,7 @@
 look stays as it is and stays the default.
 
 **Status.** The direction (Clay look with a sentence at the top of the mixer) was approved by the user on 2026-12-23.
-This document is waiting for review.
+The full design was approved the same day.
 
 ## The setting
 
@@ -111,7 +111,7 @@ The controls keep their positions, sizes, labels and keyboard behaviour. Only ho
 | Control | Clay |
 |---|---|
 | Faders | A round handle with a dark outline on a plain track |
-| Meters | A solid clay bar with rounded ends and no segments. The peak mark is a thin line in the text colour |
+| Meters | A solid clay bar with rounded ends and no segments, in the warning colour near clipping. The peak mark is a thin line in the text colour |
 | Buttons | Pill-shaped, with a thin outline, flat |
 | Muted | Solid dark with light text (reversed in dark mode). Never clay and never red |
 | Mic live | A thin clay outline with a clay dot |

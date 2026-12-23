@@ -5,7 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Resonance</title>
     <script>
-      document.documentElement.dataset.view = new URLSearchParams(location.search).get("view") ?? "main";
+      // Before anything is drawn, so a window never flashes the wrong style. wnd.rs puts it in the address.
+      const opened = new URLSearchParams(location.search);
+      const theme = opened.get("theme");
+      Object.assign(document.documentElement.dataset, {
+        view: opened.get("view") ?? "main",
+        look: opened.get("look") ?? "studio",
+        theme: theme === "light" || theme === "dark" ? theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+      });
     </script>
   </head>
   <body>
