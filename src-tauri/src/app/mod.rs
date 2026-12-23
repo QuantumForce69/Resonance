@@ -34,12 +34,14 @@ pub fn run() {
         .manage(commands::IconCache::default())
         .manage(sink::Notices::default())
         .manage(wnd::VisibleWindows::default())
+        .manage(wnd::Style::default())
         .manage(control::MicStatus::default())
         .manage(alert::BatteryAlerts::default())
         .manage(hotkeys::MicHotkey::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             app.state::<alert::BatteryAlerts>().configure(&initial.ui);
+            app.state::<wnd::Style>().set(&initial.ui);
             if !store.saves() {
                 let message =
                     "Your settings couldn't be read, so Resonance started with the defaults and won't save changes. \
