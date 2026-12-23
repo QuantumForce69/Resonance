@@ -6,10 +6,13 @@ use super::util::text_until_nul;
 use windows::Win32::{
     Foundation::{CloseHandle, ERROR_INVALID_PARAMETER},
     Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW},
-    System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS},
-    System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION},
+    System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    },
+    System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    },
 };
-
 
 #[derive(Debug, Clone)]
 pub struct ProcInfo {
@@ -58,7 +61,8 @@ pub fn file_description(path: &str) -> Option<String> {
         GetFileVersionInfoW(PCWSTR(wide.as_ptr()), None, size, data.as_mut_ptr() as *mut c_void).ok()?;
         let mut ptr: *mut c_void = std::ptr::null_mut();
         let mut len = 0u32;
-        if !VerQueryValueW(data.as_ptr() as *const c_void, w!("\\VarFileInfo\\Translation"), &mut ptr, &mut len).as_bool()
+        if !VerQueryValueW(data.as_ptr() as *const c_void, w!("\\VarFileInfo\\Translation"), &mut ptr, &mut len)
+            .as_bool()
             || len < 4
         {
             return None;
@@ -66,14 +70,14 @@ pub fn file_description(path: &str) -> Option<String> {
         let lang = *(ptr as *const u16);
         let codepage = *(ptr as *const u16).add(1);
         let key = HSTRING::from(format!("\\StringFileInfo\\{lang:04x}{codepage:04x}\\FileDescription"));
-        if !VerQueryValueW(data.as_ptr() as *const c_void, PCWSTR(key.as_ptr()), &mut ptr, &mut len).as_bool() || len == 0 {
+        if !VerQueryValueW(data.as_ptr() as *const c_void, PCWSTR(key.as_ptr()), &mut ptr, &mut len).as_bool()
+            || len == 0
+        {
             return None;
         }
         text_until_nul(std::slice::from_raw_parts(ptr as *const u16, len as usize))
     }
 }
-
-
 
 /// Parent PID of every running process (from a ToolHelp snapshot); empty if the snapshot fails.
 pub fn parent_pids() -> HashMap<u32, u32> {

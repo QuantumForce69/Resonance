@@ -94,9 +94,14 @@ mod tests {
     type Answer = Result<Option<Arc<FakeDevice>>, String>;
 
     /// The result, and how often the Sony and the Space One were tried.
-    async fn connect(sony: Answer, space_one: Answer, output: Option<HeadsetModel>) -> (Result<bool, String>, usize, usize) {
+    async fn connect(
+        sony: Answer,
+        space_one: Answer,
+        output: Option<HeadsetModel>,
+    ) -> (Result<bool, String>, usize, usize) {
         let (sony, space_one) = (FakeConnector::new(vec![sony]), FakeConnector::new(vec![space_one]));
-        let any = AnyHeadset(vec![(HeadsetModel::Wh1000xm6, sony.clone()), (HeadsetModel::SpaceOne, space_one.clone())]);
+        let any =
+            AnyHeadset(vec![(HeadsetModel::Wh1000xm6, sony.clone()), (HeadsetModel::SpaceOne, space_one.clone())]);
         let result = any.connect(output).await.map(|d| d.is_some());
         let calls = |c: &FakeConnector| *c.calls.lock().unwrap();
         (result, calls(&sony), calls(&space_one))

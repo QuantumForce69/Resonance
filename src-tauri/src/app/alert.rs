@@ -180,16 +180,25 @@ mod tests {
         let battery_alert = BatteryAlert { enabled: true, ..Default::default() };
         alerts.configure(&UiSettings { theme: Theme::Light, battery_alert, ..Default::default() });
         assert!(alerts.due(&state));
-        assert_eq!(alerts.view(), Some(AlertView { id: 1, name: "WH-1000XM6".into(), percent: 18, theme: Theme::Light }));
+        assert_eq!(
+            alerts.view(),
+            Some(AlertView { id: 1, name: "WH-1000XM6".into(), percent: 18, theme: Theme::Light })
+        );
         assert!(!alerts.due(&state));
     }
 
     #[test]
     fn a_test_uses_the_chosen_level_and_leaves_the_real_alert_alone() {
         let alerts = BatteryAlerts::default();
-        alerts.configure(&UiSettings { battery_alert: BatteryAlert { enabled: true, percent: 30, chime: false }, ..Default::default() });
+        alerts.configure(&UiSettings {
+            battery_alert: BatteryAlert { enabled: true, percent: 30, chime: false },
+            ..Default::default()
+        });
         alerts.prepare_test();
-        assert_eq!(alerts.view(), Some(AlertView { id: 1, name: "Your headphones".into(), percent: 30, theme: Theme::System }));
+        assert_eq!(
+            alerts.view(),
+            Some(AlertView { id: 1, name: "Your headphones".into(), percent: 30, theme: Theme::System })
+        );
         let mut state = HeadsetState::with_connection(Connection::Connected);
         state.model = Some(HeadsetModel::SpaceOne);
         state.battery = Some(Battery { level: 1, max: 5, charging: None });
@@ -201,7 +210,10 @@ mod tests {
     #[test]
     fn turning_it_off_and_on_forgets_earlier_alerts() {
         let alerts = BatteryAlerts::default();
-        let ui = |enabled| UiSettings { battery_alert: BatteryAlert { enabled, ..Default::default() }, ..Default::default() };
+        let ui = |enabled| UiSettings {
+            battery_alert: BatteryAlert { enabled, ..Default::default() },
+            ..Default::default()
+        };
         let mut state = HeadsetState::with_connection(Connection::Connected);
         state.model = Some(HeadsetModel::Wh1000xm6);
         state.battery = Some(Battery { level: 18, max: 100, charging: Some(false) });

@@ -42,7 +42,10 @@ enum Msg {
     GetState(oneshot::Sender<UiState>),
     SetMetering(bool),
     /// `sent` lets the worker drop restarts that a restart finishing after they were asked for already covered.
-    Restart { sent: Instant, reply: Option<Reply> },
+    Restart {
+        sent: Instant,
+        reply: Option<Reply>,
+    },
     Shutdown(Option<mpsc::Sender<()>>),
 }
 
@@ -133,41 +136,18 @@ where
                 store: &store,
                 sink: &sink,
                 last_restart_done: None,
+                last_mic: None,
+                changed: false,
+                watchdog: Watchdog::default(),
+                metering: false,
+                next_meter: Instant::now(),
+                next_resync: Instant::now(),
+                dirty_since: None,
             };
             worker.run(&rx);
         })
         .expect("failed to spawn audio worker thread");
     WorkerHandle { tx }
-}
-
-/// Stops the engine, gives Windows its default mics back and saves anything unsaved.
-fn stop<B: AudioBackend>(core: &mut AppCore<B>, store: &SettingsStore, unsaved: bool) {
-    // One last read so changes made since the previous refresh are remembered.
-    if let Err(e) = core.refresh() {
-        tracing::warn!("final refresh failed: {e}");
-    }
-    core.shutdown();
-    if core.take_settings_dirty() || unsaved {
-        for _ in 0..FINAL_SAVE_TRIES {
-            if store.save(core.settings()) {
-                break;
-            }
-            thread::sleep(Duration::from_millis(100));
-        }
-    }
-    core.stop_metering();
-}
-
-/// Sends the state, and the mic's mute state if it differs from what the sink last saw.
-fn publish<B: AudioBackend>(core: &AppCore<B>, sink: &impl EventSink, last_mic: &mut Option<bool>) {
-    sink.state(core.state());
-    let mic = core.mic_muted();
-    if mic != *last_mic {
-        if let Some(m) = mic {
-            sink.mic_muted(m);
-        }
-        *last_mic = mic;
-    }
 }
 
 /// Owns the audio core. `core` is `None` while the backend couldn't start (e.g. the Windows audio service wasn't
@@ -180,9 +160,88 @@ struct Worker<'a, B: AudioBackend, S: EventSink> {
     sink: &'a S,
     /// When the last successful restart finished; restarts requested before then are already covered by it.
     last_restart_done: Option<Instant>,
+    /// The mic's mute state the sink last saw.
+    last_mic: Option<bool>,
+    /// Whether the state must be published before the next wait.
+    changed: bool,
+    watchdog: Watchdog,
+    metering: bool,
+    next_meter: Instant,
+    /// When to re-read Windows' audio state, or to try the backend again while there is none.
+    next_resync: Instant,
+    /// Settings are saved `SAVE_DEBOUNCE` after this.
+    dirty_since: Option<Instant>,
 }
 
 impl<B: AudioBackend, S: EventSink> Worker<'_, B, S> {
+    fn run(&mut self, rx: &mpsc::Receiver<Msg>) {
+        self.start();
+        loop {
+            match rx.recv_timeout(self.deadline().saturating_duration_since(Instant::now())) {
+                Ok(Msg::Shutdown(done)) => {
+                    self.stop();
+                    if let Some(done) = done {
+                        let _ = done.send(());
+                    }
+                    return;
+                }
+                Ok(Msg::Command(cmd, reply)) => self.command(cmd, reply),
+                Ok(Msg::Restart { sent, reply }) => self.requested_restart(sent, reply),
+                Ok(Msg::GetState(reply)) => {
+                    let _ = reply.send(self.core.as_ref().map(|c| c.state().clone()).unwrap_or_default());
+                }
+                Ok(Msg::SetMetering(on)) => self.set_metering(on),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => {
+                    self.stop();
+                    return;
+                }
+            }
+
+            let now = Instant::now();
+            if now >= self.next_resync {
+                match self.core {
+                    Some(_) => self.resync(now),
+                    None => self.retry_core(now),
+                }
+            }
+            self.report(now);
+        }
+    }
+
+    fn start(&mut self) {
+        match self.create_core() {
+            Ok(()) => {
+                self.publish();
+                self.next_resync += RESYNC_INTERVAL;
+            }
+            Err(e) => {
+                tracing::error!("audio backend failed to start: {e}");
+                self.sink.notice(&e);
+                self.next_resync += BACKEND_RETRY_INTERVAL;
+            }
+        }
+    }
+
+    /// Stops the engine, gives Windows its default mics back and saves anything unsaved.
+    fn stop(&mut self) {
+        let Some(core) = self.core.as_mut() else { return };
+        // One last read so changes made since the previous refresh are remembered.
+        if let Err(e) = core.refresh() {
+            tracing::warn!("final refresh failed: {e}");
+        }
+        core.shutdown();
+        if core.take_settings_dirty() || self.dirty_since.is_some() {
+            for _ in 0..FINAL_SAVE_TRIES {
+                if self.store.save(core.settings()) {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(100));
+            }
+        }
+        core.stop_metering();
+    }
+
     fn create_core(&mut self) -> Result<()> {
         let backend = (self.make_backend)()?;
         let mut core = AppCore::new(backend, self.store.initial.clone());
@@ -194,9 +253,22 @@ impl<B: AudioBackend, S: EventSink> Worker<'_, B, S> {
         Ok(())
     }
 
+    fn retry_core(&mut self, now: Instant) {
+        match self.create_core() {
+            Ok(()) => {
+                self.last_mic = None;
+                self.changed = true;
+                self.next_resync = now + RESYNC_INTERVAL;
+            }
+            Err(e) => {
+                tracing::debug!("audio backend still unavailable: {e}");
+                self.next_resync = now + BACKEND_RETRY_INTERVAL;
+            }
+        }
+    }
+
     /// Rebuilds the backend and engine (or creates the core if there is none) and tells the sink.
-    /// The bool is whether the core was newly created.
-    fn restart(&mut self) -> (Result<()>, bool) {
+    fn restart(&mut self) -> Result<()> {
         tracing::info!("restarting audio");
         let created = self.core.is_none();
         let result = match self.core.as_mut() {
@@ -205,178 +277,124 @@ impl<B: AudioBackend, S: EventSink> Worker<'_, B, S> {
             None => self.create_core(),
         };
         match &result {
-            Ok(()) => self.last_restart_done = Some(Instant::now()),
+            Ok(()) => {
+                let now = Instant::now();
+                self.last_restart_done = Some(now);
+                if created {
+                    self.next_resync = now + RESYNC_INTERVAL;
+                }
+            }
             Err(e) => tracing::warn!("restart audio failed: {e}"),
         }
         self.sink.restarted(&result);
-        (result, created)
+        // A restart can change the mute state the sink last saw.
+        self.last_mic = None;
+        self.changed = true;
+        result
     }
 
-    fn run(&mut self, rx: &mpsc::Receiver<Msg>) {
-        let sink = self.sink;
-        let mut last_mic = None;
-        let mut next_resync = Instant::now();
-        match self.create_core() {
-            Ok(()) => {
-                if let Some(core) = &self.core {
-                    publish(core, sink, &mut last_mic);
-                }
-                next_resync += RESYNC_INTERVAL;
+    /// When the worker has something to do even if no message arrives.
+    fn deadline(&self) -> Instant {
+        let mut deadline = self.next_resync;
+        if self.core.is_some() {
+            if self.metering {
+                deadline = deadline.min(self.next_meter);
             }
-            Err(e) => {
-                tracing::error!("audio backend failed to start: {e}");
-                sink.notice(&e);
-                next_resync += BACKEND_RETRY_INTERVAL;
+            if let Some(d) = self.dirty_since {
+                deadline = deadline.min(d + SAVE_DEBOUNCE);
             }
         }
+        deadline
+    }
 
-        let mut watchdog = Watchdog::default();
-        let mut watchdog_idle = true;
-        let mut metering = false;
-        let mut next_meter = Instant::now();
-        let mut dirty_since: Option<Instant> = None;
+    fn command(&mut self, cmd: Command, reply: Option<Reply>) {
+        let result = match self.core.as_mut() {
+            Some(core) => {
+                self.changed = true;
+                core.apply(cmd)
+            }
+            None => Err(stopped()),
+        };
+        if let Err(e) = &result {
+            tracing::info!("command failed: {e}");
+        }
+        if let Some(reply) = reply {
+            let _ = reply.send(result);
+        }
+    }
 
-        loop {
-            let mut deadline = next_resync;
-            if self.core.is_some() {
-                if metering {
-                    deadline = deadline.min(next_meter);
-                }
-                if let Some(d) = dirty_since {
-                    deadline = deadline.min(d + SAVE_DEBOUNCE);
-                }
-            }
-            let mut changed = false;
-            match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-                Ok(Msg::Command(cmd, reply)) => {
-                    let result = match self.core.as_mut() {
-                        Some(core) => {
-                            changed = true;
-                            core.apply(cmd)
-                        }
-                        None => Err(stopped()),
-                    };
-                    if let Err(e) = &result {
-                        tracing::info!("command failed: {e}");
-                    }
-                    if let Some(reply) = reply {
-                        let _ = reply.send(result);
-                    }
-                }
-                Ok(Msg::Restart { sent, reply }) => {
-                    let result = if self.last_restart_done.is_some_and(|done| sent < done) {
-                        tracing::debug!("restart audio already covered by the last one");
-                        Ok(())
-                    } else {
-                        let (result, created) = self.restart();
-                        // A restart can change the mute state the sink last saw.
-                        last_mic = None;
-                        changed = true;
-                        if created && result.is_ok() {
-                            next_resync = Instant::now() + RESYNC_INTERVAL;
-                        }
-                        result
-                    };
-                    if let Some(reply) = reply {
-                        let _ = reply.send(result);
-                    }
-                }
-                Ok(Msg::GetState(reply)) => {
-                    let state = self.core.as_ref().map(|c| c.state().clone()).unwrap_or_default();
-                    let _ = reply.send(state);
-                }
-                Ok(Msg::SetMetering(on)) => {
-                    if let Some(core) = self.core.as_mut() {
-                        if metering && !on {
-                            core.stop_metering();
-                        }
-                        metering = on;
-                        next_meter = Instant::now();
-                    }
-                }
-                Ok(Msg::Shutdown(done)) => {
-                    if let Some(core) = self.core.as_mut() {
-                        stop(core, self.store, dirty_since.is_some());
-                    }
-                    if let Some(done) = done {
-                        let _ = done.send(());
-                    }
-                    return;
-                }
-                Err(RecvTimeoutError::Disconnected) => {
-                    if let Some(core) = self.core.as_mut() {
-                        stop(core, self.store, dirty_since.is_some());
-                    }
-                    return;
-                }
-                Err(RecvTimeoutError::Timeout) => {}
-            }
+    fn requested_restart(&mut self, sent: Instant, reply: Option<Reply>) {
+        let result = if self.last_restart_done.is_some_and(|done| sent < done) {
+            tracing::debug!("restart audio already covered by the last one");
+            Ok(())
+        } else {
+            self.restart()
+        };
+        if let Some(reply) = reply {
+            let _ = reply.send(result);
+        }
+    }
 
-            let now = Instant::now();
-            if self.core.is_none() {
-                if now >= next_resync {
-                    match self.create_core() {
-                        Ok(()) => {
-                            last_mic = None;
-                            changed = true;
-                            next_resync = now + RESYNC_INTERVAL;
-                        }
-                        Err(e) => {
-                            tracing::debug!("audio backend still unavailable: {e}");
-                            next_resync = now + BACKEND_RETRY_INTERVAL;
-                        }
-                    }
-                }
-                if self.core.is_none() {
-                    continue;
-                }
-            }
+    fn set_metering(&mut self, on: bool) {
+        let Some(core) = self.core.as_mut() else { return };
+        if self.metering && !on {
+            core.stop_metering();
+        }
+        self.metering = on;
+        self.next_meter = Instant::now();
+    }
 
-            let mut restart_wanted = false;
-            if let Some(core) = self.core.as_mut().filter(|_| now >= next_resync) {
-                match core.refresh() {
-                    Ok(c) => changed |= c,
-                    Err(e) => tracing::warn!("refresh failed: {e}"),
-                }
-                if core.settings().ui.auto_restart_audio {
-                    watchdog_idle = false;
-                    let tick = watchdog.tick(true, &core.in_use_devices(), &core.present_devices());
-                    for name in tick.disconnected {
-                        sink.notice(&AudioError::NotFound(format!(
-                            "{name} disconnected. Resonance will restart audio when it's back."
-                        )));
-                    }
-                    restart_wanted = tick.restart;
-                } else if !watchdog_idle {
-                    watchdog = Watchdog::default();
-                    watchdog_idle = true;
-                }
-                next_resync = now + RESYNC_INTERVAL;
+    /// Re-reads Windows' audio state, and restarts audio if a device that dropped out has come back.
+    fn resync(&mut self, now: Instant) {
+        let Some(core) = self.core.as_mut() else { return };
+        match core.refresh() {
+            Ok(changed) => self.changed |= changed,
+            Err(e) => tracing::warn!("refresh failed: {e}"),
+        }
+        self.next_resync = now + RESYNC_INTERVAL;
+        let enabled = core.settings().ui.auto_restart_audio;
+        let tick = self.watchdog.tick(enabled, &core.in_use_devices(), &core.present_devices());
+        for name in tick.disconnected {
+            let message = format!("{name} disconnected. Resonance will restart audio when it's back.");
+            self.sink.notice(&AudioError::NotFound(message));
+        }
+        if tick.restart {
+            let _ = self.restart();
+        }
+    }
+
+    /// Sends the sink whatever is new or due, and saves settings once they have settled.
+    fn report(&mut self, now: Instant) {
+        let Some(core) = self.core.as_mut() else { return };
+        if self.metering && now >= self.next_meter {
+            self.sink.meters(&core.meters());
+            self.next_meter = now + METER_INTERVAL;
+        }
+        if std::mem::take(&mut self.changed) {
+            self.publish();
+        }
+        let Some(core) = self.core.as_mut() else { return };
+        for notice in core.take_notices() {
+            self.sink.notice(&notice);
+        }
+        if core.take_settings_dirty() {
+            self.dirty_since = Some(now);
+        }
+        if self.dirty_since.is_some_and(|d| now >= d + SAVE_DEBOUNCE) {
+            self.dirty_since = (!self.store.save(core.settings())).then(|| now + SAVE_RETRY);
+        }
+    }
+
+    /// Sends the state, and the mic's mute state if it differs from what the sink last saw.
+    fn publish(&mut self) {
+        let Some(core) = &self.core else { return };
+        self.sink.state(core.state());
+        let mic = core.mic_muted();
+        if mic != self.last_mic {
+            if let Some(m) = mic {
+                self.sink.mic_muted(m);
             }
-            if restart_wanted {
-                let _ = self.restart();
-                last_mic = None;
-                changed = true;
-            }
-            let Some(core) = self.core.as_mut() else { continue };
-            if metering && now >= next_meter {
-                sink.meters(&core.meters());
-                next_meter = now + METER_INTERVAL;
-            }
-            if changed {
-                publish(core, sink, &mut last_mic);
-            }
-            for notice in core.take_notices() {
-                sink.notice(&notice);
-            }
-            if core.take_settings_dirty() {
-                dirty_since = Some(now);
-            }
-            if let Some(d) = dirty_since {
-                if now >= d + SAVE_DEBOUNCE {
-                    dirty_since = (!self.store.save(core.settings())).then(|| now + SAVE_RETRY);
-                }
-            }
+            self.last_mic = mic;
         }
     }
 }
@@ -436,7 +454,8 @@ mod tests {
     fn emits_initial_state_and_mic_status() {
         let dir = tempfile::tempdir().unwrap();
         let (tx, rx) = mpsc::channel();
-        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(dir.path().join("s.json")), TestSink(tx));
+        let h =
+            spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(dir.path().join("s.json")), TestSink(tx));
         assert_eq!(wait_for(&rx, "state"), "state apps=1");
         assert_eq!(wait_for(&rx, "mic"), "mic false");
         h.shutdown();
@@ -483,7 +502,8 @@ mod tests {
     fn meters_flow_only_while_metering_is_on() {
         let dir = tempfile::tempdir().unwrap();
         let (tx, rx) = mpsc::channel();
-        let h = spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(dir.path().join("s.json")), TestSink(tx));
+        let h =
+            spawn(|| Ok(fake()), || Box::new(NullEngine), SettingsStore::open(dir.path().join("s.json")), TestSink(tx));
         wait_for(&rx, "state");
         std::thread::sleep(Duration::from_millis(200));
         assert!(rx.try_iter().all(|m| !m.starts_with("meters")));

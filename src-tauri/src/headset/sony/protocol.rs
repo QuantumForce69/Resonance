@@ -211,8 +211,13 @@ mod tests {
         s.split_whitespace().map(|b| u8::from_str_radix(b, 16).unwrap()).collect()
     }
 
-    const NC: NoiseControl =
-        NoiseControl { mode: AmbientMode::NoiseCanceling, focus_on_voice: false, level: 20, auto_level: false, sensitivity: 0 };
+    const NC: NoiseControl = NoiseControl {
+        mode: AmbientMode::NoiseCanceling,
+        focus_on_voice: false,
+        level: 20,
+        auto_level: false,
+        sensitivity: 0,
+    };
 
     #[test]
     fn frames_match_the_published_examples() {
@@ -279,9 +284,18 @@ mod tests {
     #[test]
     fn noise_commands_carry_every_field() {
         assert_eq!(Allowed::set_noise(&NC).0, hex("68 19 01 01 00 00 14 00 00"));
-        let ambient = NoiseControl { mode: AmbientMode::Transparency, focus_on_voice: true, level: 7, auto_level: true, sensitivity: 2 };
+        let ambient = NoiseControl {
+            mode: AmbientMode::Transparency,
+            focus_on_voice: true,
+            level: 7,
+            auto_level: true,
+            sensitivity: 2,
+        };
         assert_eq!(Allowed::set_noise(&ambient).0, hex("68 19 01 01 01 01 07 01 02"));
-        assert_eq!(Allowed::set_noise(&NoiseControl { mode: AmbientMode::Normal, ..NC }).0, hex("68 19 01 00 00 00 14 00 00"));
+        assert_eq!(
+            Allowed::set_noise(&NoiseControl { mode: AmbientMode::Normal, ..NC }).0,
+            hex("68 19 01 00 00 00 14 00 00")
+        );
         assert_eq!(Allowed::set_noise(&NoiseControl { level: 99, sensitivity: 9, ..NC }).0[6..], [20, 0, 2]);
     }
 

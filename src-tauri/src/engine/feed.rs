@@ -1,4 +1,6 @@
-use rubato::{audioadapter_buffers::direct::InterleavedSlice, Adjustable, Async, FixedAsync, PolynomialDegree, Resampler};
+use rubato::{
+    audioadapter_buffers::direct::InterleavedSlice, Adjustable, Async, FixedAsync, PolynomialDegree, Resampler,
+};
 
 use super::{drift::DriftController, dsp::FRAME, fifo::Fifo};
 

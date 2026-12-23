@@ -1,5 +1,7 @@
 use windows::Win32::{
-    Media::Audio::{Endpoints::IAudioMeterInformation, IAudioCaptureClient, IAudioClient, IMMDevice, AUDCLNT_SHAREMODE_SHARED},
+    Media::Audio::{
+        Endpoints::IAudioMeterInformation, IAudioCaptureClient, IAudioClient, IMMDevice, AUDCLNT_SHAREMODE_SHARED,
+    },
     System::Com::{CoTaskMemFree, CLSCTX_ALL},
 };
 

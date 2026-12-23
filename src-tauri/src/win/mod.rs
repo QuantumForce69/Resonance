@@ -9,11 +9,11 @@ mod loopback;
 pub mod meter;
 mod policy;
 mod procinfo;
+pub mod routing;
 mod shell;
 pub mod startup;
-pub mod routing;
-mod watcher;
 pub(crate) mod util;
+mod watcher;
 
 pub use backend::WasapiBackend;
 pub use engine::WasapiEngine;

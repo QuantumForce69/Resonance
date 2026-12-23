@@ -69,7 +69,8 @@ fn rebuild_keeps_the_default_mic_on_the_cable_and_the_restore_point() {
     }
     c.rebuild(fresh, Box::new(FakeEngine::default())).unwrap();
     assert_eq!(c.settings().processing_restore, restore, "restore point unchanged");
-    let default_mic = c.backend_mut().devices.iter().find(|d| d.flow == Flow::Capture && d.default_console).unwrap().id.clone();
+    let default_mic =
+        c.backend_mut().devices.iter().find(|d| d.flow == Flow::Capture && d.default_console).unwrap().id.clone();
     assert_eq!(default_mic, "cout");
 }
 

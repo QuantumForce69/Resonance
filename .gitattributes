@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Kept byte for byte as upstream ships it.
+vendor/** -text

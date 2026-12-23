@@ -7,8 +7,8 @@ pub mod fifo;
 pub mod source;
 
 pub use config::{
-    CallSettings, CompressorParams, DenoiseParams, DspParams, EngineStatus, GateParams, LimiterParams, ProcessingSettings,
-    ProcessingView, RestoreDefaults,
+    CallSettings, CompressorParams, DenoiseParams, DspParams, EngineStatus, GateParams, LimiterParams,
+    ProcessingSettings, ProcessingView, RestoreDefaults,
 };
 
 use crate::error::{AudioError, Result};

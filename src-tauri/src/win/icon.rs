@@ -2,14 +2,14 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::{
     Graphics::Gdi::{
-        DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS,
+        DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+        DIB_RGB_COLORS,
     },
     UI::{
         Shell::ExtractIconExW,
         WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO},
     },
 };
-
 
 /// The executable's large icon as a base64 PNG, or `None` if it has none.
 pub fn exe_icon_png_base64(path: &str) -> Option<String> {
@@ -31,7 +31,9 @@ unsafe fn icon_to_png(icon: HICON) -> Option<Vec<u8>> {
     GetIconInfo(icon, &mut info).ok()?;
     let result = (|| {
         let mut bmp = BITMAP::default();
-        if GetObjectW(info.hbmColor.into(), std::mem::size_of::<BITMAP>() as i32, Some(&mut bmp as *mut _ as *mut _)) == 0 {
+        if GetObjectW(info.hbmColor.into(), std::mem::size_of::<BITMAP>() as i32, Some(&mut bmp as *mut _ as *mut _))
+            == 0
+        {
             return None;
         }
         let (w, h) = (bmp.bmWidth, bmp.bmHeight);
@@ -49,7 +51,8 @@ unsafe fn icon_to_png(icon: HICON) -> Option<Vec<u8>> {
         };
         let mut buf = vec![0u8; (w * h * 4) as usize];
         let hdc = GetDC(None);
-        let lines = GetDIBits(hdc, info.hbmColor, 0, h as u32, Some(buf.as_mut_ptr() as *mut _), &mut bi, DIB_RGB_COLORS);
+        let lines =
+            GetDIBits(hdc, info.hbmColor, 0, h as u32, Some(buf.as_mut_ptr() as *mut _), &mut bi, DIB_RGB_COLORS);
         ReleaseDC(None, hdc);
         if lines == 0 {
             return None;

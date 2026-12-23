@@ -48,8 +48,20 @@ unsafe trait IAudioPolicyConfigFactory: IUnknown {
     fn GetCurrentChatApplications(&self) -> HRESULT;
     fn add_ChatContextChanged(&self) -> HRESULT;
     fn remove_ChatContextChanged(&self) -> HRESULT;
-    fn SetPersistedDefaultAudioEndpoint(&self, pid: u32, flow: EDataFlow, role: ERole, device_id: *mut c_void) -> HRESULT;
-    fn GetPersistedDefaultAudioEndpoint(&self, pid: u32, flow: EDataFlow, role: ERole, device_id: *mut *mut c_void) -> HRESULT;
+    fn SetPersistedDefaultAudioEndpoint(
+        &self,
+        pid: u32,
+        flow: EDataFlow,
+        role: ERole,
+        device_id: *mut c_void,
+    ) -> HRESULT;
+    fn GetPersistedDefaultAudioEndpoint(
+        &self,
+        pid: u32,
+        flow: EDataFlow,
+        role: ERole,
+        device_id: *mut *mut c_void,
+    ) -> HRESULT;
     fn ClearAllPersistedApplicationDefaultEndpoints(&self) -> HRESULT;
 }
 

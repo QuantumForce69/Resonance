@@ -176,7 +176,6 @@ impl CallSettings {
     }
 }
 
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProcessingSettings {
@@ -192,7 +191,14 @@ pub struct ProcessingSettings {
 
 impl Default for ProcessingSettings {
     fn default() -> Self {
-        Self { enabled: false, source_id: None, dsp: DspParams::default(), monitor: false, monitor_level: 0.7, call: CallSettings::default() }
+        Self {
+            enabled: false,
+            source_id: None,
+            dsp: DspParams::default(),
+            monitor: false,
+            monitor_level: 0.7,
+            call: CallSettings::default(),
+        }
     }
 }
 
@@ -211,7 +217,9 @@ pub enum EngineStatus {
     Off,
     NoCable,
     Running,
-    Paused { reason: String },
+    Paused {
+        reason: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize)]
@@ -234,7 +242,10 @@ mod tests {
         assert!(d.denoise.enabled && d.gate.enabled && d.compressor.enabled && d.limiter.enabled);
         assert_eq!(d.denoise.strength, 1.0);
         let g = d.gate;
-        assert_eq!((g.threshold_db, g.attack_ms, g.hold_ms, g.release_ms, g.range_db), (-45.0, 2.0, 150.0, 120.0, -60.0));
+        assert_eq!(
+            (g.threshold_db, g.attack_ms, g.hold_ms, g.release_ms, g.range_db),
+            (-45.0, 2.0, 150.0, 120.0, -60.0)
+        );
         assert_eq!(d.compressor.curve(), (-22.5, 3.75));
         assert_eq!((d.limiter.ceiling_db, d.limiter.release_ms), (-1.0, 50.0));
         let s = ProcessingSettings::default();

@@ -210,27 +210,79 @@ pub struct MeterFrame {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Command {
-    SetAppVolume { key: String, volume: f32 },
-    SetAppMute { key: String, muted: bool },
-    SetAppOutput { key: String, device_id: Option<String> },
-    SetDeviceVolume { id: String, volume: f32 },
-    SetDeviceMute { id: String, muted: bool },
-    SetDefaultDevice { id: String, role: Role },
-    SetDeviceAlias { id: String, alias: Option<String> },
-    SetDeviceHidden { id: String, hidden: bool },
-    SetMicBoost { id: String, db: f32 },
-    SetMicMute { muted: bool },
+    SetAppVolume {
+        key: String,
+        volume: f32,
+    },
+    SetAppMute {
+        key: String,
+        muted: bool,
+    },
+    SetAppOutput {
+        key: String,
+        device_id: Option<String>,
+    },
+    SetDeviceVolume {
+        id: String,
+        volume: f32,
+    },
+    SetDeviceMute {
+        id: String,
+        muted: bool,
+    },
+    SetDefaultDevice {
+        id: String,
+        role: Role,
+    },
+    SetDeviceAlias {
+        id: String,
+        alias: Option<String>,
+    },
+    SetDeviceHidden {
+        id: String,
+        hidden: bool,
+    },
+    SetMicBoost {
+        id: String,
+        db: f32,
+    },
+    SetMicMute {
+        muted: bool,
+    },
     ToggleMicMute,
-    SetMicConfig { config: MicConfig },
-    SetUiSettings { ui: UiSettings },
+    SetMicConfig {
+        config: MicConfig,
+    },
+    SetUiSettings {
+        ui: UiSettings,
+    },
     ResetAppMemory,
-    SetProcessing { processing: ProcessingSettings },
-    SetAppSend { key: String, level: Option<f32> },
-    SaveProfile { name: String, parts: PartChoice, headset: Option<HeadsetPart> },
-    UpdateProfile { id: String, headset: Option<HeadsetPart> },
-    RenameProfile { id: String, name: String },
-    DeleteProfile { id: String },
-    ApplyProfile { id: String },
+    SetProcessing {
+        processing: ProcessingSettings,
+    },
+    SetAppSend {
+        key: String,
+        level: Option<f32>,
+    },
+    SaveProfile {
+        name: String,
+        parts: PartChoice,
+        headset: Option<HeadsetPart>,
+    },
+    UpdateProfile {
+        id: String,
+        headset: Option<HeadsetPart>,
+    },
+    RenameProfile {
+        id: String,
+        name: String,
+    },
+    DeleteProfile {
+        id: String,
+    },
+    ApplyProfile {
+        id: String,
+    },
     /// Rebuild the backend and engine (Restart audio). Handled by the worker itself, never by `AppCore::apply`.
     RestartAudio,
 }
@@ -241,12 +293,10 @@ mod tests {
 
     #[test]
     fn command_deserializes_from_tagged_camel_case_json() {
-        let c: Command =
-            serde_json::from_str(r#"{"type":"setAppVolume","key":"spotify.exe","volume":0.5}"#).unwrap();
+        let c: Command = serde_json::from_str(r#"{"type":"setAppVolume","key":"spotify.exe","volume":0.5}"#).unwrap();
         assert_eq!(c, Command::SetAppVolume { key: "spotify.exe".into(), volume: 0.5 });
 
-        let c: Command =
-            serde_json::from_str(r#"{"type":"setAppOutput","key":"a.exe","deviceId":null}"#).unwrap();
+        let c: Command = serde_json::from_str(r#"{"type":"setAppOutput","key":"a.exe","deviceId":null}"#).unwrap();
         assert_eq!(c, Command::SetAppOutput { key: "a.exe".into(), device_id: None });
 
         let c: Command =
@@ -256,10 +306,9 @@ mod tests {
         let c: Command = serde_json::from_str(r#"{"type":"toggleMicMute"}"#).unwrap();
         assert_eq!(c, Command::ToggleMicMute);
 
-        let c: Command = serde_json::from_str(
-            r#"{"type":"setMicConfig","config":{"hotkey":"Ctrl+F13","mode":"pushToTalk"}}"#,
-        )
-        .unwrap();
+        let c: Command =
+            serde_json::from_str(r#"{"type":"setMicConfig","config":{"hotkey":"Ctrl+F13","mode":"pushToTalk"}}"#)
+                .unwrap();
         assert_eq!(
             c,
             Command::SetMicConfig {
@@ -268,7 +317,8 @@ mod tests {
         );
 
         let c: Command =
-            serde_json::from_str(r#"{"type":"setProcessing","processing":{"enabled":true,"monitorLevel":0.5}}"#).unwrap();
+            serde_json::from_str(r#"{"type":"setProcessing","processing":{"enabled":true,"monitorLevel":0.5}}"#)
+                .unwrap();
         let Command::SetProcessing { processing } = c else { panic!("wrong command") };
         assert!(processing.enabled);
         assert_eq!(processing.monitor_level, 0.5);

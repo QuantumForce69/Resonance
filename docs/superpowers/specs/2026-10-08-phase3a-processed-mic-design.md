@@ -1,7 +1,7 @@
 # Resonance Phase 3a — Processed virtual microphone
 
 **Date:** 2026-10-08
-**Status:** Approved; implementation plan `docs/superpowers/plans/2026-10-08-phase3a-processed-mic.md`
+**Status:** Approved
 **Parent spec:** `2026-10-06-resonance-design.md` (Phase 3). Phase 3 is split: **3a** (this spec) is the
 processed virtual mic with monitoring; **3b** (later, own spec) is the per-app stream mix.
 

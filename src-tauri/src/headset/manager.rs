@@ -1,16 +1,12 @@
-use std::{
-    sync::{Arc, Mutex, MutexGuard},
-    time::Duration,
-};
+use std::{sync::Arc, time::Duration};
 
 use openscq30_lib::connection::ConnectionStatus;
-use tokio::{
-    sync::{mpsc, oneshot},
-    time::Instant,
-};
+use tokio::time::Instant;
 
 use super::{
+    backoff::Backoff,
     device::{HeadsetConnector, HeadsetDevice},
+    handle::{lock, Inbox, Msg},
     model::{unsupported, Connection, HeadsetCommand, HeadsetModel, HeadsetState},
 };
 use crate::error::{AudioError, Result};
@@ -20,39 +16,12 @@ pub const SLIDER_COALESCE: Duration = Duration::from_millis(100);
 /// A write that takes longer than this means the Bluetooth control link has gone stale.
 pub const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
+fn not_connected() -> AudioError {
+    AudioError::Unavailable("The headphones aren't connected".into())
+}
+
 fn no_response() -> AudioError {
     AudioError::Unavailable("The headphones didn't respond, reconnecting".into())
-}
-
-/// Reconnect delays in seconds: 5, 10, 20, then 30 forever until reset.
-#[derive(Debug, Clone)]
-pub struct Backoff {
-    next: u32,
-}
-
-impl Backoff {
-    pub const START: u32 = 5;
-    pub const CAP: u32 = 30;
-
-    pub fn new() -> Self {
-        Self { next: Self::START }
-    }
-
-    pub fn next_delay(&mut self) -> u32 {
-        let d = self.next;
-        self.next = (self.next * 2).min(Self::CAP);
-        d
-    }
-
-    pub fn reset(&mut self) {
-        self.next = Self::START;
-    }
-}
-
-impl Default for Backoff {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 /// Where the manager publishes state (a Tauri event in production, a channel in tests).
@@ -60,66 +29,6 @@ pub trait HeadsetSink: Send + Sync + 'static {
     fn state(&self, state: &HeadsetState);
     /// Something failed after its command had already been answered.
     fn notice(&self, error: AudioError);
-}
-
-enum Msg {
-    Command(HeadsetCommand, oneshot::Sender<Result<()>>),
-    Get(oneshot::Sender<HeadsetState>),
-    /// The Windows output changed.
-    Output,
-}
-
-type Output = Arc<Mutex<Option<HeadsetModel>>>;
-
-fn lock(output: &Output) -> MutexGuard<'_, Option<HeadsetModel>> {
-    output.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-pub struct Inbox {
-    rx: mpsc::UnboundedReceiver<Msg>,
-    output: Output,
-}
-
-#[derive(Clone)]
-pub struct HeadsetHandle {
-    tx: mpsc::UnboundedSender<Msg>,
-    output: Output,
-}
-
-fn stopped() -> AudioError {
-    AudioError::Unavailable("Headphone support isn't running".into())
-}
-
-fn not_connected() -> AudioError {
-    AudioError::Unavailable("The headphones aren't connected".into())
-}
-
-impl HeadsetHandle {
-    pub fn channel() -> (Self, Inbox) {
-        let (tx, rx) = mpsc::unbounded_channel();
-        let output = Output::default();
-        (Self { tx, output: output.clone() }, Inbox { rx, output })
-    }
-
-    pub async fn command(&self, cmd: HeadsetCommand) -> Result<()> {
-        let (tx, rx) = oneshot::channel();
-        self.tx.send(Msg::Command(cmd, tx)).map_err(|_| stopped())?;
-        rx.await.map_err(|_| stopped())?
-    }
-
-    pub async fn state(&self) -> Result<HeadsetState> {
-        let (tx, rx) = oneshot::channel();
-        self.tx.send(Msg::Get(tx)).map_err(|_| stopped())?;
-        rx.await.map_err(|_| stopped())
-    }
-
-    /// Tells the manager which supported headset Windows now plays through, if any. Called on every audio update, so
-    /// only changes are passed on.
-    pub fn set_output(&self, model: Option<HeadsetModel>) {
-        if std::mem::replace(&mut *lock(&self.output), model) != model {
-            let _ = self.tx.send(Msg::Output);
-        }
-    }
 }
 
 /// Runs a command with the stale-link time limit. `None` means it timed out.
@@ -163,7 +72,8 @@ pub async fn run(connector: Arc<dyn HeadsetConnector>, mut inbox: Inbox, sink: i
     // Set by "Power off" until the next connection, so it doesn't look like a lost connection.
     let mut switched_off = false;
     loop {
-        let mut state = HeadsetState::with_connection(if switched_off { Connection::SwitchedOff } else { Connection::Connecting });
+        let mut state =
+            HeadsetState::with_connection(if switched_off { Connection::SwitchedOff } else { Connection::Connecting });
         sink.state(&state);
         let mut not_found = false;
         // Read directly, because changes that arrived while busy are still queued.
@@ -193,31 +103,48 @@ pub async fn run(connector: Arc<dyn HeadsetConnector>, mut inbox: Inbox, sink: i
         });
         sink.state(&state);
 
-        let wait = tokio::time::sleep(Duration::from_secs(u64::from(delay)));
-        tokio::pin!(wait);
-        loop {
-            tokio::select! {
-                () = &mut wait => break,
-                msg = inbox.rx.recv() => match msg {
-                    None => return,
-                    Some(Msg::Get(reply)) => { let _ = reply.send(state.clone()); }
-                    Some(Msg::Output) => {
-                        let new = *lock(&inbox.output);
-                        // Windows just switched to a headset, so it has probably only now been turned on.
-                        if std::mem::replace(&mut output, new) != new && new.is_some() {
-                            backoff.reset();
-                            break;
-                        }
-                    }
-                    Some(Msg::Command(HeadsetCommand::Retry, reply)) => {
-                        backoff.reset();
-                        switched_off = false;
-                        let _ = reply.send(Ok(()));
-                        break;
-                    }
-                    Some(Msg::Command(_, reply)) => { let _ = reply.send(Err(not_connected())); }
-                },
+        match wait(delay, &mut inbox, &state, &mut output).await {
+            Wake::Shutdown => return,
+            Wake::Due => {}
+            Wake::NewOutput => backoff.reset(),
+            Wake::Retry => {
+                backoff.reset();
+                switched_off = false;
             }
+        }
+    }
+}
+
+enum Wake {
+    Shutdown,
+    Due,
+    /// Windows just switched to a headset, so it has probably only now been turned on.
+    NewOutput,
+    Retry,
+}
+
+/// Waits `delay` seconds before the next connection attempt, or less if something suggests trying now.
+async fn wait(delay: u32, inbox: &mut Inbox, state: &HeadsetState, output: &mut Option<HeadsetModel>) -> Wake {
+    let due = tokio::time::sleep(Duration::from_secs(u64::from(delay)));
+    tokio::pin!(due);
+    loop {
+        tokio::select! {
+            () = &mut due => return Wake::Due,
+            msg = inbox.rx.recv() => match msg {
+                None => return Wake::Shutdown,
+                Some(Msg::Get(reply)) => { let _ = reply.send(state.clone()); }
+                Some(Msg::Output) => {
+                    let new = *lock(&inbox.output);
+                    if std::mem::replace(output, new) != new && new.is_some() {
+                        return Wake::NewOutput;
+                    }
+                }
+                Some(Msg::Command(HeadsetCommand::Retry, reply)) => {
+                    let _ = reply.send(Ok(()));
+                    return Wake::Retry;
+                }
+                Some(Msg::Command(_, reply)) => { let _ = reply.send(Err(not_connected())); }
+            },
         }
     }
 }
@@ -331,6 +258,7 @@ mod tests {
     use openscq30_lib::settings::{SettingId, Value};
 
     use super::*;
+    use crate::headset::HeadsetHandle;
     use crate::headset::{
         fixtures::{ChanSink, FakeConnector, FakeDevice},
         model::AmbientMode,
@@ -341,7 +269,8 @@ mod tests {
         pred: impl Fn(&HeadsetState) -> bool,
     ) -> HeadsetState {
         loop {
-            let s = tokio::time::timeout(Duration::from_secs(120), rx.recv()).await.expect("timed out").expect("closed");
+            let s =
+                tokio::time::timeout(Duration::from_secs(120), rx.recv()).await.expect("timed out").expect("closed");
             if pred(&s) {
                 return s;
             }
@@ -353,15 +282,6 @@ mod tests {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
         tokio::spawn(run(connector, inbox, ChanSink(tx)));
         (handle, rx)
-    }
-
-    #[test]
-    fn backoff_doubles_to_a_cap_and_resets() {
-        let mut b = Backoff::new();
-        let seq: Vec<u32> = (0..5).map(|_| b.next_delay()).collect();
-        assert_eq!(seq, vec![5, 10, 20, 30, 30]);
-        b.reset();
-        assert_eq!(b.next_delay(), 5);
     }
 
     #[tokio::test(start_paused = true)]

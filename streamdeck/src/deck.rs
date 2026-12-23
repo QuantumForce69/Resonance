@@ -79,7 +79,9 @@ impl Keys {
     fn show(&self, context: &str) -> Vec<Effect> {
         match self.muted {
             Some(muted) => vec![
-                Effect::Send(json!({ "event": "setState", "context": context, "payload": { "state": u8::from(muted) } })),
+                Effect::Send(
+                    json!({ "event": "setState", "context": context, "payload": { "state": u8::from(muted) } }),
+                ),
                 // No image restores the state's own image, replacing the grey one shown while Resonance was away.
                 Effect::Send(json!({ "event": "setImage", "context": context, "payload": {} })),
             ],

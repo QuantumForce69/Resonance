@@ -3,7 +3,7 @@
 Vendored from https://github.com/oppzippy/OpenSCQ30 tag v2.12.0 (commit 3c77383).
 Only lib, lib-has, lib-macros, i18n and i18n-macros are kept; the workspace `members`
 in `Cargo.toml` and the unused `[patch]` sections were trimmed accordingly.
-Resonance uses it through `[patch."https://github.com/oppzippy/OpenSCQ30"]` in `src-tauri/Cargo.toml`.
+`src-tauri/Cargo.toml` uses it as a path dependency.
 
 ## Changes
 

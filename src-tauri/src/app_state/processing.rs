@@ -130,7 +130,9 @@ impl<B: AudioBackend> AppCore<B> {
             }
             match self.backend.set_default_device(&cable.capture_id, role) {
                 Ok(()) => changed = true,
-                Err(e) => self.notices.push(AudioError::Os(format!("Couldn't make CABLE Output the default microphone: {e}"))),
+                Err(e) => {
+                    self.notices.push(AudioError::Os(format!("Couldn't make CABLE Output the default microphone: {e}")))
+                }
             }
         }
         changed

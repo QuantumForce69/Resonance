@@ -75,8 +75,12 @@ fn activate(pid: u32) -> Result<IAudioClient> {
         });
         let done = Event::new()?;
         let handler: IActivateAudioInterfaceCompletionHandler = Activated(done.0).into();
-        let operation =
-            ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, &IAudioClient::IID, Some(&*prop), &handler)?;
+        let operation = ActivateAudioInterfaceAsync(
+            VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
+            &IAudioClient::IID,
+            Some(&*prop),
+            &handler,
+        )?;
         if WaitForSingleObject(done.0, ACTIVATE_TIMEOUT_MS) != WAIT_OBJECT_0 {
             return Err(AudioError::Os("Windows didn't open the app's audio in time".into()));
         }
@@ -106,7 +110,9 @@ impl LoopbackCapture {
             let format = float_format(2);
             client.Initialize(
                 AUDCLNT_SHAREMODE_SHARED,
-                AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+                AUDCLNT_STREAMFLAGS_LOOPBACK
+                    | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
+                    | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
                 BUFFER,
                 0,
                 &format,

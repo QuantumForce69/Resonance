@@ -28,7 +28,14 @@ async fn xm6_noise_control() {
     let ambient = before.ambient.clone().expect("no ambient settings");
     show(d.as_ref());
     let steps = [
-        ("Ambient sound, loudest", vec![SetAutoAmbient { enabled: false }, SetAmbientLevel { level: 20 }, SetAmbientMode { mode: AmbientMode::Transparency }]),
+        (
+            "Ambient sound, loudest",
+            vec![
+                SetAutoAmbient { enabled: false },
+                SetAmbientLevel { level: 20 },
+                SetAmbientMode { mode: AmbientMode::Transparency },
+            ],
+        ),
         ("Ambient sound, quietest", vec![SetAmbientLevel { level: 1 }]),
         ("Focus on voice", vec![SetAmbientLevel { level: 20 }, SetFocusOnVoice { enabled: true }]),
         ("Automatic level", vec![SetAutoAmbient { enabled: true }]),

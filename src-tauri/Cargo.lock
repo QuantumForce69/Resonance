@@ -3631,7 +3631,6 @@ version = "0.5.1"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
- "macaddr",
  "nnnoiseless",
  "openscq30-lib",
  "png 0.18.1",

@@ -30,7 +30,9 @@ impl<B: AudioBackend> AppCore<B> {
                 .settings
                 .apps
                 .iter()
-                .map(|(key, p)| (key.clone(), AppSnapshot { volume: p.volume, muted: p.muted, output: AppOutput::Unknown }))
+                .map(|(key, p)| {
+                    (key.clone(), AppSnapshot { volume: p.volume, muted: p.muted, output: AppOutput::Unknown })
+                })
                 .collect();
             for a in self.state.apps.iter().filter(|a| !a.key.starts_with("pid:")) {
                 let output = match (&a.output, a.is_system) {
@@ -140,7 +142,12 @@ impl<B: AudioBackend> AppCore<B> {
     fn apply_apps(&mut self, apps: &BTreeMap<String, AppSnapshot>) {
         for (key, snap) in apps {
             self.settings.apps.insert(key.clone(), AppPrefs { volume: snap.volume, muted: snap.muted });
-            let running = self.state.apps.iter().find(|a| &a.key == key).map(|a| (a.name.clone(), a.session_ids.clone(), a.pids.clone()));
+            let running = self
+                .state
+                .apps
+                .iter()
+                .find(|a| &a.key == key)
+                .map(|a| (a.name.clone(), a.session_ids.clone(), a.pids.clone()));
             match running {
                 Some((name, sessions, pids)) => {
                     for sid in &sessions {
@@ -180,7 +187,12 @@ impl<B: AudioBackend> AppCore<B> {
     }
 
     fn apply_default_output(&mut self, id: &str) {
-        let found = self.state.devices.iter().find(|d| d.id == id && d.flow == Flow::Render).map(|d| (d.state == DeviceState::Active, d.name.clone()));
+        let found = self
+            .state
+            .devices
+            .iter()
+            .find(|d| d.id == id && d.flow == Flow::Render)
+            .map(|d| (d.state == DeviceState::Active, d.name.clone()));
         match found {
             Some((true, _)) => {
                 for role in [Role::Console, Role::Communications] {
@@ -191,7 +203,9 @@ impl<B: AudioBackend> AppCore<B> {
                 }
             }
             Some((false, name)) => {
-                self.notices.push(AudioError::NotFound(format!("{name} isn't connected, so the default output wasn't changed")));
+                self.notices.push(AudioError::NotFound(format!(
+                    "{name} isn't connected, so the default output wasn't changed"
+                )));
             }
             None => self.notices.push(AudioError::NotFound(
                 "The profile's output device isn't connected, so the default output wasn't changed".into(),

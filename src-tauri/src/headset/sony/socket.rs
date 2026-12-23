@@ -9,9 +9,9 @@ use windows::{
         Devices::Bluetooth::*,
         Foundation::{CloseHandle, HANDLE},
         Networking::WinSock::{
-            closesocket, connect, getsockopt, ioctlsocket, recv, select, send, setsockopt, shutdown, socket, WSAGetLastError,
-            WSAStartup, FD_SET, FIONBIO, SD_BOTH, SEND_RECV_FLAGS, SOCKADDR, SOCKET, SOCKET_ERROR, SOCK_STREAM, SOL_SOCKET, SO_ERROR,
-            SO_SNDTIMEO, TIMEVAL, WSADATA, WSAEWOULDBLOCK,
+            closesocket, connect, getsockopt, ioctlsocket, recv, select, send, setsockopt, shutdown, socket,
+            WSAGetLastError, WSAStartup, FD_SET, FIONBIO, SD_BOTH, SEND_RECV_FLAGS, SOCKADDR, SOCKET, SOCKET_ERROR,
+            SOCK_STREAM, SOL_SOCKET, SO_ERROR, SO_SNDTIMEO, TIMEVAL, WSADATA, WSAEWOULDBLOCK,
         },
     },
 };

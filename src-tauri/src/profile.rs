@@ -130,9 +130,15 @@ mod tests {
         assert_eq!(parse(r#"{"headphones":null}"#), vec![]);
         assert_eq!(parse("{}"), vec![]);
         let saved = parse(r#"{"headphones":{"ambientMode":"normal","manualNc":4}}"#);
-        assert_eq!(saved, vec![HeadsetPart { ambient_mode: Some(AmbientMode::Normal), manual_nc: Some(4), ..Default::default() }]);
+        assert_eq!(
+            saved,
+            vec![HeadsetPart { ambient_mode: Some(AmbientMode::Normal), manual_nc: Some(4), ..Default::default() }]
+        );
         assert_eq!(saved[0].model, HeadsetModel::SpaceOne);
-        let both = vec![saved[0].clone(), HeadsetPart { model: HeadsetModel::Wh1000xm6, ambient_level: Some(9), ..Default::default() }];
+        let both = vec![
+            saved[0].clone(),
+            HeadsetPart { model: HeadsetModel::Wh1000xm6, ambient_level: Some(9), ..Default::default() },
+        ];
         let json = serde_json::to_string(&ProfileParts { headphones: both.clone(), ..Default::default() }).unwrap();
         assert_eq!(parse(&json), both);
     }
@@ -140,9 +146,16 @@ mod tests {
     #[test]
     fn serializes_camel_case_with_tagged_outputs() {
         let mut apps = BTreeMap::new();
-        apps.insert("spotify.exe".to_string(), AppSnapshot { volume: 0.5, muted: false, output: AppOutput::Device("out2".into()) });
+        apps.insert(
+            "spotify.exe".to_string(),
+            AppSnapshot { volume: 0.5, muted: false, output: AppOutput::Device("out2".into()) },
+        );
         apps.insert("game.exe".to_string(), AppSnapshot { volume: 1.0, muted: true, output: AppOutput::Unknown });
-        let p = Profile { id: "p1".into(), name: "Gaming".into(), parts: ProfileParts { apps: Some(apps), default_output: Some("out1".into()), ..Default::default() } };
+        let p = Profile {
+            id: "p1".into(),
+            name: "Gaming".into(),
+            parts: ProfileParts { apps: Some(apps), default_output: Some("out1".into()), ..Default::default() },
+        };
         let v = serde_json::to_value(&p).unwrap();
         assert_eq!(v["parts"]["apps"]["spotify.exe"]["output"]["kind"], "device");
         assert_eq!(v["parts"]["apps"]["spotify.exe"]["output"]["id"], "out2");

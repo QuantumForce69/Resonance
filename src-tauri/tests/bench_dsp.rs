@@ -27,7 +27,10 @@ fn time(label: &str, seconds: usize, mut f: impl FnMut(&mut [f32; FRAME])) {
         f(frame);
     }
     let per_second = t.elapsed() / seconds as u32;
-    println!("BENCH {label:<28} {per_second:>10.2?} per second of audio = {:.3}% of a core", per_second.as_secs_f64() * 100.0);
+    println!(
+        "BENCH {label:<28} {per_second:>10.2?} per second of audio = {:.3}% of a core",
+        per_second.as_secs_f64() * 100.0
+    );
 }
 
 #[test]
