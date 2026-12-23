@@ -53,7 +53,7 @@ function DeviceRow({ device: d }: { device: Device }) {
         <div className="flex w-64 items-center gap-2.5">
           <MuteButton kind={d.flow === "capture" ? "mic" : "speaker"} muted={d.muted} label={d.name} onToggle={() => toggleDeviceMute(d)} />
           <Slider value={d.volume} label={`${d.name} volume`} onChange={(v) => run({ type: "setDeviceVolume", id: d.id, volume: v })} />
-          <span className="num w-16 text-right text-[12px] text-fog">{formatDb(d.volume)}</span>
+          <span className="num w-16 shrink-0 text-right whitespace-nowrap text-[12px] text-fog">{formatDb(d.volume)}</span>
         </div>
       )}
       <div className="flex w-[136px] shrink-0 items-center justify-end gap-0.5">

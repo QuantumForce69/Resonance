@@ -32,7 +32,7 @@ export function MicKey({
     >
       <span className={`h-2 w-2 shrink-0 rounded-full ${live ? "led-live" : "led-muted"}`} />
       <span className="flex min-w-0 flex-1 flex-col items-start gap-px">
-        <span className="flex items-center gap-1.5 text-[13px] font-medium text-paper">
+        <span className="flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap text-paper">
           {live ? "Mic live" : "Mic muted"}
           {processed && <Badge tone="accent">Processed</Badge>}
         </span>
@@ -42,7 +42,11 @@ export function MicKey({
           </span>
         )}
       </span>
-      {size === "compact" && hotkey && <Keycaps combo={hotkey} small />}
+      {size === "compact" && hotkey && (
+        <span className="max-[1120px]:hidden">
+          <Keycaps combo={hotkey} small />
+        </span>
+      )}
       {size === "wide" && <Meter source="mic" className="w-16!" />}
     </button>
   );

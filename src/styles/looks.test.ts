@@ -50,3 +50,10 @@ describe.each([
     expect(contrast("#1d1d1f", c.knob)).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+it("Studio's coloured text is readable on a light page", () => {
+  const css = readFileSync("src/styles.css", "utf8");
+  const text = css.split(':root[data-look="studio"][data-theme="light"] {')[1].split("}")[0].match(/#[0-9a-f]{6}/g)!;
+  expect(text).toHaveLength(3);
+  for (const t of text) for (const surface of ["#f3f2f7", "#fbfaff", "#ecebf3"]) expect(contrast(t, surface), t).toBeGreaterThanOrEqual(4.5);
+});
